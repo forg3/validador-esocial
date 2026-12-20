@@ -1,0 +1,15 @@
+{%- macro paginador(p, base, url) -%}
+{% if p.ultima > 1 %}
+<nav class="paginador" aria-label="Páginas">
+  {% if p.pagina > 1 %}<a class="btn btn-outline btn-sm" href="{{ url }}?{{ base }}&pagina={{ p.pagina - 1 }}">Anterior</a>{% endif %}
+  <span class="muted">{{ p.de }} a {{ p.ate }} de {{ p.total }}, página {{ p.pagina }} de {{ p.ultima }}</span>
+  {% if p.pagina < p.ultima %}<a class="btn btn-outline btn-sm" href="{{ url }}?{{ base }}&pagina={{ p.pagina + 1 }}">Próxima</a>{% endif %}
+</nav>
+{% endif %}
+{%- endmacro -%}
+{%- macro senha() -%}
+<label class="senha-a1">Senha do certificado <input type="password" id="senha_a1" name="senha_a1" autocomplete="off" data-senha></label>
+{%- endmacro -%}
+{%- macro acao(url, texto, classe="btn-outline", confirma="") -%}
+<button type="button" class="btn {{ classe }} btn-sm" hx-post="{{ url }}" hx-include="#senha_a1"{% if confirma %} hx-confirm="{{ confirma }}"{% endif %}>{{ texto }}</button>
+{%- endmacro -%}

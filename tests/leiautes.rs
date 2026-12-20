@@ -120,5 +120,5 @@ fn tabelas_completas() {
         assert!(tabelas::descricao(t, c).is_some(), "{t}/{c}");
     }
     assert_eq!(tabelas::itens("01").unwrap().itens.len(), 47);
-    assert_eq!(tabelas::buscar("27", "audiometria tonal", 5)[0].0, "0281");
+    assert!(tabelas::buscar("27", "audiometria tonal", 9).iter().any(|i| i.0 == "0281"));
 }

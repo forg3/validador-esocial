@@ -1,0 +1,32 @@
+{% extends "layout.html" %}
+{% from "pecas.html" import paginador %}
+{% block conteudo %}
+<div class="toolbar">
+  <div><h1>Relatórios</h1><p class="muted">Totalizadores que o governo devolve, somados por período, evento e campo.</p></div>
+  <form action="/relatorios" class="filtros"><label class="visualmente-oculto" for="periodo">Período</label>
+    <select id="periodo" name="periodo"><option value="">Todos os períodos</option>{% for p in periodos %}<option{% if p == periodo %} selected{% endif %}>{{ p }}</option>{% endfor %}</select>
+    <button class="btn btn-outline">Filtrar</button><a class="btn btn-outline" href="/relatorios/exportar?{{ base }}" download hx-boost="false">Exportar CSV</a></form>
+</div>
+<section class="card">
+  <form method="post" hx-post="/relatorios/importar" hx-encoding="multipart/form-data">
+    <div class="campo"><label for="arquivo_retorno">Importar XML de retorno</label><input type="file" id="arquivo_retorno" name="arquivo_retorno" accept=".xml" class="campo-arquivo" multiple required><span class="ajuda">{{ tipos|join("; ") }}.</span></div>
+    <button class="btn btn-primario">Importar</button>
+  </form>
+</section>
+<section class="card">
+  <h3>Soma por campo</h3>
+  {% if resumo %}<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Período</th><th>Evento</th><th>Campo</th><th>Registros</th><th class="right">Total</th></tr></thead><tbody>
+  {% for r in resumo %}<tr><td class="mono">{{ r.periodo }}</td><td>{{ r.tipo|totalizador }}</td><td class="mono">{{ r.campo }}</td><td>{{ r.n }}</td><td class="mono right">{{ r.total|reais }}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<p class="vazio">Nenhum totalizador importado.</p>{% endif %}
+</section>
+{% if lista %}
+<section class="card">
+  <h3>Arquivos importados ({{ paginas.total }})</h3>
+  <div class="tabela-wrap"><table class="tabela"><thead><tr><th>Período</th><th>Evento</th><th>CPF e matrícula</th><th>Recibo de origem</th><th class="acoes"></th></tr></thead><tbody>
+  {% for r in lista %}<tr><td class="mono">{{ r.per_apur }}</td><td>{{ r.tipo|totalizador }}</td><td class="mono">{{ r.cpf|doc or "--" }} {{ r.matricula }}</td><td class="mono miudo">{{ r.recibo or "--" }}</td>
+    <td class="acoes"><button type="button" class="btn btn-danger btn-sm" hx-delete="/relatorios/{{ r.id }}" hx-confirm="Tirar este totalizador do relatório?">Excluir</button></td></tr>{% endfor %}
+  </tbody></table></div>
+  {{ paginador(paginas, base, "/relatorios") }}
+</section>
+{% endif %}
+{% endblock %}

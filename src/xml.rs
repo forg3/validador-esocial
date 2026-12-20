@@ -30,7 +30,8 @@ extern "C" fn anotar(ud: *mut c_void, linha: c_int, msg: *const c_char) {
     unsafe { (*ud.cast::<Avisos>()).push((linha, CStr::from_ptr(msg).to_string_lossy().trim().to_string())) }
 }
 
-fn iniciar() {
+/// Prepara a biblioteca antes de qualquer outra linha de execução usá-la.
+pub fn iniciar() {
     static I: Once = Once::new();
     // SAFETY: chamado uma vez, antes de qualquer outra função do libxml2.
     I.call_once(|| unsafe { ve_iniciar() });

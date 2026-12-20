@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar | Validador eSocial</title>
+  <link rel="icon" type="image/png" href="/static/img/favicon.png">
+  <link rel="stylesheet" href="/static/css/app.css?v={{ versao }}">
+</head>
+<body class="pagina-login">
+  <main class="card">
+    <img src="/static/img/validador-logo-vertical-light.png" alt="Validador eSocial">
+    <h1>Entrar</h1>
+    {% if razao_social %}<p class="muted">{{ razao_social }}</p>{% endif %}
+    {% if erro %}<div class="flash flash-err" role="alert">{{ erro }}</div>{% endif %}
+    <form method="post" action="/login">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <div class="campo">
+        <label for="senha">Senha de acesso</label>
+        <input type="password" id="senha" name="senha" autocomplete="current-password" autofocus required>
+        <span class="ajuda">Ela aparece na janela do programa na primeira vez que ele abre.</span>
+      </div>
+      <button class="btn btn-primario">Entrar</button>
+    </form>
+  </main>
+</body>
+</html>

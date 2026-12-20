@@ -1,0 +1,20 @@
+<div class="modal-overlay" data-modal>
+  <div class="modal-caixa modal-caixa-lg" role="dialog" aria-modal="true" aria-label="Detalhes do evento">
+    <div class="modal-cabecalho"><div><strong>{{ ev.tipo }}</strong> <span class="mono miudo">{{ ev.id }}</span></div><button type="button" class="btn btn-outline btn-sm" data-fechar>Fechar</button></div>
+    <div class="modal-corpo">
+      <dl class="lista-campos">
+        <div><dt>Situação</dt><dd><span class="badge {{ ev.status|cor(ev.protocolo) }}">{{ ev.status|situacao(ev.protocolo) }}</span></dd></div>
+        <div><dt>Ambiente</dt><dd>{{ "Produção" if ev.ambiente == 1 else "Produção Restrita (testes)" }}</dd></div>
+        <div><dt>Trabalhador</dt><dd>{{ ev.nome or "--" }} {{ ev.cpf|doc }}</dd></div>
+        <div><dt>Protocolo</dt><dd class="mono">{{ ev.protocolo or "--" }}</dd></div>
+        <div><dt>Recibo</dt><dd class="mono">{{ ev.recibo or "--" }}</dd></div>
+        <div><dt>Criado e atualizado</dt><dd>{{ ev.criado_em|quando }} e {{ ev.atualizado_em|quando }}</dd></div>
+      </dl>
+      <h4>Resposta</h4>
+      <div class="log-box">{{ ev.mensagem or "Nenhuma resposta ainda." }}</div>
+      <h4>XML {{ "assinado" if assinado else "sem assinatura" }}</h4>
+      <textarea class="xml-viewer" readonly rows="14" aria-label="XML do evento">{{ xml }}</textarea>
+    </div>
+    <div class="modal-rodape"><button type="button" class="btn btn-outline" data-copiar>Copiar XML</button><a class="btn btn-outline" href="/fila/{{ ev.id }}/xml" download hx-boost="false">Baixar XML</a></div>
+  </div>
+</div>

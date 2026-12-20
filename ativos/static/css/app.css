@@ -1379,3 +1379,37 @@ a, button, summary, label, select, input { touch-action: manipulation; }
   text-overflow: ellipsis;
 }
 
+
+/* Validador: telas montadas do leiaute */
+.faixa-aviso { background: #FEF3C7; border-bottom: 1px solid #FCD34D; color: #7C2D12; font-size: 12px; padding: 6px 18px; }
+.faixa-aviso a { color: inherit; text-decoration: underline; }
+.nav-nota { font-size: 11px; color: rgba(255,255,255,.65); margin-top: 6px; }
+.content > .flash { margin-bottom: var(--sp-4); }
+.flash ul { margin: var(--sp-2) 0 0; padding-left: 18px; }
+.titulo-fino { font-weight: 400; font-size: var(--fs-lg); }
+.miudo { font-size: 11px; }
+.pagina-login { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: var(--surface-2); }
+.pagina-login main { width: 100%; max-width: 380px; }
+.pagina-login img { display: block; margin: 0 auto var(--sp-4); max-width: 180px; }
+.pagina-login .btn { width: 100%; margin-top: var(--sp-3); }
+details.card > summary { cursor: pointer; font-weight: 600; }
+details.card[open] > summary { margin-bottom: var(--sp-3); }
+.card + .setor-card, .setor-card + .card, .grid-2 + .card { margin-top: var(--sp-4); }
+a.kpi, a.card-evento { color: inherit; text-decoration: none; }
+.paginador { display: flex; gap: var(--sp-3); align-items: center; justify-content: center; padding-top: var(--sp-3); font-size: var(--fs-sm); }
+.senha-a1 { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
+.senha-a1 input { height: 32px; width: 150px; }
+[data-evento] .grupo-campos { grid-column: 1 / -1; border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-3) var(--sp-4); margin: 0; min-width: 0; }
+[data-evento] .grupo-campos.fechado { border-style: dashed; }
+[data-evento] code { font-size: 10px; color: var(--text-2); font-weight: 400; }
+.parte { position: relative; margin-bottom: var(--sp-3); }
+.parte + .parte { border-top: 1px dashed var(--border); padding-top: var(--sp-3); }
+.parte-tirar { float: right; }
+.parte > .form-grid { clear: both; }
+.regra { font-size: 11px; color: var(--text-2); margin: 4px 0; }
+.regra summary { cursor: pointer; }
+.regra p { margin: 4px 0; line-height: 1.5; }
+[data-evento] .campo { position: relative; }
+[aria-busy="true"] { opacity: .55; pointer-events: none; }
+.tabela td.acoes { white-space: normal; }
+.tabela td.acoes .btn { margin: 2px 0; }

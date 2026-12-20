@@ -13,7 +13,7 @@ axum = { version = "0.8", default-features = false, features = ["http1", "multip
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 csv = "1"
 include_dir = "0.7"
-minijinja = { version = "3", features = ["json", "loop_controls"] }
+minijinja = { version = "3", features = ["serde"] }
 openssl = { version = "0.10.83", features = ["vendored"] }
 # Só para ligar o provedor "legacy": há A1 exportado em RC2-40/3DES.
 openssl-src = { version = "400.1", features = ["legacy"] }

@@ -1,0 +1,30 @@
+{% extends "layout.html" %}
+{% from "pecas.html" import senha, acao %}
+{% block conteudo %}
+<div class="toolbar"><div><h1>Canteiro Prime</h1><p class="muted">Traga os eventos que o Canteiro deixou prontos, assine e transmita daqui, e devolva o recibo.</p></div></div>
+<details class="card"{% if not tem_token %} open{% endif %}>
+  <summary>Conexão{% if tem_token %} (configurada){% endif %}</summary>
+  <form method="post" hx-post="/canteiro/config">
+    <div class="form-grid">
+      <div class="campo"><label for="cp_url">Endereço do Canteiro Prime</label><input type="url" id="cp_url" name="url" value="{{ url }}" placeholder="https://" required></div>
+      <div class="campo"><label for="cp_token">Token do agente</label><input type="password" id="cp_token" name="token" autocomplete="off"><span class="ajuda">{{ "Já gravado; em branco, continua o mesmo." if tem_token else "Gere no Canteiro, em /esocial/agente." }}</span></div>
+    </div>
+    <button class="btn btn-outline">Gravar conexão</button>
+  </form>
+</details>
+<section class="card">
+  <div class="filtros"><button type="button" class="btn btn-primario" hx-post="/canteiro/buscar">Buscar pendentes</button> {{ senha() }}</div>
+  {% if lista %}
+  <div class="tabela-wrap"><table class="tabela"><thead><tr><th>Evento</th><th>Situação</th><th>Recibo</th><th class="acoes">Próximo passo</th></tr></thead><tbody>
+  {% for e in lista %}<tr>
+    <td><strong>{{ e.tipo }}</strong><br><a class="mono miudo" href="/fila/{{ e.id }}/detalhes" hx-get="/fila/{{ e.id }}/detalhes" hx-target="#modal" hx-push-url="false">{{ e.id }}</a></td>
+    <td><span class="badge {{ e.status|cor(e.protocolo) }}">{{ e.status|situacao(e.protocolo) }}</span>{% if e.mensagem %}<div class="miudo celula-texto">{{ e.mensagem }}</div>{% endif %}</td>
+    <td class="mono miudo">{{ e.recibo or "--" }}</td>
+    <td class="acoes">{% if e.status in ["pronto", "simulado"] or (e.status == "rejeitado" and not e.protocolo) %}{{ acao("/fila/" ~ e.id ~ "/assinar", "Conferir e assinar", "btn-primario") }}
+      {% elif e.status == "assinado" %}{{ acao("/fila/" ~ e.id ~ "/transmitir", "Transmitir", "btn-primario", "Enviar este evento ao eSocial?") }}
+      {% elif e.status == "transmitido" %}{{ acao("/fila/" ~ e.id ~ "/recibo", "Buscar recibo", "btn-primario") }}{% endif %}
+      {% if e.protocolo %}{{ acao("/canteiro/" ~ e.id ~ "/resultado", "Devolver ao Canteiro") }}{% endif %}</td>
+  </tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="vazio">Nenhum evento do Canteiro aqui.</p>{% endif %}
+</section>
+{% endblock %}

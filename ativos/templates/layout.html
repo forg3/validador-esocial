@@ -1,0 +1,77 @@
+{%- macro icone(n) -%}
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{%- if n == "painel" %}<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>
+{%- elif n == "eventos" %}<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6 6h10M6 10h10"/>
+{%- elif n == "colaboradores" %}<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>
+{%- elif n == "fila" %}<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>
+{%- elif n == "relatorios" %}<path d="M3 3v18h18M7 15l3-4 3 3 5-7"/>
+{%- elif n == "canteiro" %}<path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/>
+{%- else %}<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>{% endif -%}
+</svg>
+{%- endmacro -%}
+{%- macro item(nome, url, texto) -%}
+<a href="{{ url }}" class="nav-item{% if menu == nome %} ativo{% endif %}"{% if menu == nome %} aria-current="page"{% endif %}>{{ icone(nome) }}<span>{{ texto }}</span></a>
+{%- endmacro -%}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"allowEval":false,"includeIndicatorStyles":false,"historyCacheSize":0,"refreshOnHistoryMiss":true}'>
+  <title>{{ titulo }} | Validador eSocial</title>
+  <link rel="icon" type="image/png" href="/static/img/favicon.png">
+  <link rel="stylesheet" href="/static/css/app.css?v={{ versao }}">
+  <script src="/static/js/htmx.min.js?v={{ versao }}" defer></script>
+  <script src="/static/js/app.js?v={{ versao }}" defer></script>
+</head>
+<body hx-boost="true" hx-target="body" hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'>
+  <div class="shell">
+    <aside class="sidebar">
+      <a href="/" class="logo"><img src="/static/img/validador-logo-vertical-dark.png" alt="Validador eSocial"></a>
+      <nav>
+        <div class="nav-secao">Trabalho</div>
+        {{ item("painel", "/", "Painel") }}
+        {{ item("eventos", "/eventos", "Eventos") }}
+        {{ item("colaboradores", "/colaboradores", "Colaboradores") }}
+        {{ item("fila", "/fila", "Fila de Transmissão") }}
+        {{ item("relatorios", "/relatorios", "Relatórios") }}
+        <div class="nav-secao">Configuração</div>
+        {{ item("configuracao", "/configuracao", "Empresa e Certificado") }}
+        {{ item("canteiro", "/canteiro", "Canteiro Prime") }}
+      </nav>
+      <div class="sidebar-rodape">
+        <span class="badge {{ 'ok' if cfg.ambiente == 1 else 'warn' }}">{{ "Produção" if cfg.ambiente == 1 else "Produção Restrita (testes)" }}</span>
+        <div class="nav-nota">{% if not cfg.certificado_path %}Sem certificado{% elif vencido %}Certificado vencido{% elif cfg.certificado_valido_ate %}Certificado até {{ cfg.certificado_valido_ate|dia }}{% else %}Certificado carregado{% endif %}</div>
+        <div class="nav-nota">Versão {{ versao }}</div>
+      </div>
+    </aside>
+    <main class="main">
+      {% if not real -%}
+      <div class="faixa-aviso"><strong>SIMULAÇÃO</strong> Nada é enviado ao governo. Para transmitir de verdade, ligue o envio real em <a href="/configuracao#modo">Empresa e Certificado</a>.</div>
+      {%- elif cfg.ambiente == 2 -%}
+      <div class="faixa-aviso"><strong>TESTE</strong> O envio vai para a Produção Restrita do eSocial, sem validade jurídica.</div>
+      {%- endif %}
+      <header class="header">
+        <div class="breadcrumb"><a href="/">Validador eSocial</a> / <strong>{{ titulo }}</strong></div>
+        <div class="usuario">
+          <div><strong>{{ cfg.razao_social or "Empresa não cadastrada" }}</strong><br><span class="perfil mono">{{ cfg.cnpj|doc }}</span></div>
+          <form method="post" action="/logout" hx-boost="false">
+            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+            <button class="btn btn-outline btn-sm">Sair</button>
+          </form>
+        </div>
+      </header>
+      <div id="conteudo" class="content">
+        {% if aviso -%}
+        <div class="flash flash-{{ 'err' if aviso.erro else 'ok' }}" role="{{ 'alert' if aviso.erro else 'status' }}">
+          {{ aviso.texto }}
+          {% if aviso.detalhes %}<ul>{% for d in aviso.detalhes %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}
+        </div>
+        {%- endif %}
+        {% block conteudo %}{% endblock %}
+      </div>
+    </main>
+  </div>
+  <div id="modal"></div>
+</body>
+</html>

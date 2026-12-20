@@ -373,13 +373,41 @@ impl Leiaute {
         Ok(())
     }
 
+    /// Campos obrigatórios em branco dentro dos grupos presentes: (caminho, rótulo).
+    pub fn faltando(&self, campos: &Campos) -> Vec<(String, String)> {
+        fn ir(nos: &[No], base: &str, campos: &Campos, v: &mut Vec<(String, String)>) {
+            for no in nos {
+                let cam = junta(base, no);
+                if DO_SISTEMA.contains(&cam.as_str()) {
+                    continue;
+                }
+                let mut inst = instancias(no, &cam, campos);
+                if inst.is_empty() && no.min > 0 {
+                    inst.push(if no.max > 1 { format!("{cam}[1]") } else { cam });
+                }
+                for c in inst {
+                    match &no.tipo {
+                        Tipo::Grupo(g) => ir(g, &c, campos, v),
+                        Tipo::Campo(_) if no.min > 0 && campos.get(&c).is_none_or(|x| x.trim().is_empty()) => {
+                            v.push((c, no.rotulo.clone()));
+                        }
+                        Tipo::Campo(_) => {}
+                    }
+                }
+            }
+        }
+        let mut v = vec![];
+        ir(&self.nos, "", campos, &mut v);
+        v
+    }
+
     /// Tela: a árvore com os valores de agora.
     pub fn tela(&self, campos: &Campos) -> Vec<Quadro> {
         quadros(&self.nos, "", campos)
     }
 
     /// Um pedaço da tela, para os botões "Incluir". `caminho` traz os índices dos pais.
-    pub fn parte(&self, caminho: &str, indice: u64) -> Option<Item> {
+    pub fn parte(&self, caminho: &str, indice: u64) -> Option<(Quadro, Item)> {
         let mut nos = &self.nos;
         let mut base = String::new();
         let mut partes = caminho.split('/').peekable();
@@ -389,7 +417,7 @@ impl Leiaute {
             let cam = junta(&base, no);
             if partes.peek().is_none() {
                 let cam = if no.max > 1 { format!("{cam}[{indice}]") } else { cam };
-                return Some(item(no, cam, &Campos::new()));
+                return Some((quadro(no, cam.clone(), vec![]), item(no, cam, &Campos::new())));
             }
             base = match p.split_once('[') {
                 Some((_, i)) => format!("{cam}[{}]", i.trim_end_matches(']').parse::<u64>().ok()?),
@@ -463,6 +491,27 @@ fn item(no: &No, caminho: String, campos: &Campos) -> Item {
     }
 }
 
+fn quadro(no: &No, caminho: String, itens: Vec<Item>) -> Quadro {
+    let (opcoes, tabela, tipo) = match &no.tipo {
+        Tipo::Campo(c) => (c.opcoes.clone(), c.tabela.clone(), if c.base == "xs:date" { "date" } else { "text" }),
+        Tipo::Grupo(_) => (vec![], None, ""),
+    };
+    Quadro {
+        nome: no.nome.clone(),
+        rotulo: no.rotulo.clone(),
+        ajuda: no.ajuda.clone(),
+        obrigatorio: no.min > 0,
+        repete: no.max > 1,
+        escolha: no.escolha.is_some(),
+        grupo: matches!(no.tipo, Tipo::Grupo(_)),
+        tipo,
+        opcoes,
+        tabela,
+        itens,
+        caminho,
+    }
+}
+
 fn quadros(nos: &[No], base: &str, campos: &Campos) -> Vec<Quadro> {
     let mut v = vec![];
     for no in nos {
@@ -479,24 +528,7 @@ fn quadros(nos: &[No], base: &str, campos: &Campos) -> Vec<Quadro> {
         if grupo && no.min > 0 && itens.iter().all(|i| i.filhos.is_empty()) {
             continue; // ideEmpregador: tudo é do sistema
         }
-        let (opcoes, tabela, tipo) = match &no.tipo {
-            Tipo::Campo(c) => (c.opcoes.clone(), c.tabela.clone(), if c.base == "xs:date" { "date" } else { "text" }),
-            Tipo::Grupo(_) => (vec![], None, ""),
-        };
-        v.push(Quadro {
-            nome: no.nome.clone(),
-            rotulo: no.rotulo.clone(),
-            ajuda: no.ajuda.clone(),
-            obrigatorio: no.min > 0,
-            repete: no.max > 1,
-            escolha: no.escolha.is_some(),
-            grupo,
-            tipo,
-            opcoes,
-            tabela,
-            itens,
-            caminho,
-        });
+        v.push(quadro(no, caminho, itens));
     }
     v
 }

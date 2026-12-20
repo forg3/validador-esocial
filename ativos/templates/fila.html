@@ -1,0 +1,53 @@
+{% extends "layout.html" %}
+{% from "pecas.html" import paginador, senha, acao %}
+{% block conteudo %}
+<div class="toolbar">
+  <h1>Fila de Transmissão</h1>
+  <div class="filtros">
+    {{ senha() }}
+    {{ acao("/fila/lote/assinar", "Assinar prontos (" ~ n.pronto|default(0) ~ ")") }}
+    {% if real %}
+    {{ acao("/fila/lote/transmitir", "Transmitir assinados (" ~ n.assinado|default(0) ~ ")", "btn-primario", "Enviar ao eSocial os " ~ n.assinado|default(0) ~ " eventos assinados" ~ (", na PRODUÇÃO, com validade jurídica?" if cfg.ambiente == 1 else ", no ambiente de testes?")) }}
+    {{ acao("/fila/lote/recibo", "Buscar recibos (" ~ n.transmitido|default(0) ~ ")") }}
+    {% else %}{{ acao("/fila/lote/simular", "Simular prontos") }}{% endif %}
+  </div>
+</div>
+<div class="toolbar card">
+  <div class="filtros">{% for f in filtros %}<a class="btn btn-sm {{ 'btn-primario' if f.status == status else 'btn-outline' }}" href="/fila?status={{ f.status }}">{{ f.nome }} ({{ f.total }})</a>{% endfor %}</div>
+  <form action="/fila" class="filtros">
+    <input type="hidden" name="status" value="{{ status }}">
+    <label class="visualmente-oculto" for="q">Buscar na fila</label>
+    <input type="search" id="q" name="q" value="{{ q }}" placeholder="Nome, CPF, recibo, tipo">
+    <button class="btn btn-outline btn-sm">Buscar</button>
+  </form>
+</div>
+<div class="card">
+  {% if lista %}
+  <div class="tabela-wrap"><table class="tabela">
+    <thead><tr><th>Evento</th><th>Trabalhador</th><th>Situação</th><th>Protocolo e recibo</th><th class="acoes">Ações</th></tr></thead>
+    <tbody>{% for e in lista %}
+    <tr id="linha-evento-{{ e.id }}">
+      <td><strong>{{ e.tipo }}</strong><br><a href="/fila/{{ e.id }}/detalhes" hx-get="/fila/{{ e.id }}/detalhes" hx-target="#modal" hx-push-url="false" class="mono miudo">{{ e.id }}</a></td>
+      <td>{{ e.nome or "--" }}{% if e.cpf %}<br><span class="mono miudo muted">{{ e.cpf|doc }}</span>{% endif %}</td>
+      <td><span class="badge {{ e.status|cor(e.protocolo) }}">{{ e.status|situacao(e.protocolo) }}</span>{% if e.mensagem and e.status in ["rejeitado", "assinado"] %}<div class="miudo celula-texto">{{ e.mensagem[:240] }}{% if e.mensagem|length > 240 %}...{% endif %}</div>{% endif %}</td>
+      <td class="mono miudo">{% if e.recibo %}<strong>{{ e.recibo }}</strong>{% elif e.protocolo %}{{ e.protocolo }}{% else %}--{% endif %}</td>
+      <td class="acoes">
+        {% set cp = e.id[:3] == "cp-" %}
+        {% if e.status in ["pronto", "rejeitado", "simulado"] %}
+          {{ acao("/fila/" ~ e.id ~ "/validar", "Conferir") }}
+          {{ acao("/fila/" ~ e.id ~ "/assinar", "Assinar") }}
+          {% if not real and e.status == "pronto" %}{{ acao("/fila/" ~ e.id ~ "/simular", "Simular") }}{% endif %}
+        {% elif e.status == "assinado" %}{{ acao("/fila/" ~ e.id ~ "/transmitir", "Transmitir", "btn-primario", "Enviar este evento ao eSocial?") }}
+        {% elif e.status == "transmitido" %}{{ acao("/fila/" ~ e.id ~ "/recibo", "Buscar recibo", "btn-primario") }}{% endif %}
+        {% if not cp %}{% if e.status == "aceito" %}<a class="btn btn-outline btn-sm" href="/fila/{{ e.id }}/retificar">Retificar</a>
+        {% elif e.status != "transmitido" %}<a class="btn btn-outline btn-sm" href="/fila/{{ e.id }}/editar">Corrigir</a>{% endif %}{% endif %}
+        <a class="btn btn-outline btn-sm" href="/fila/{{ e.id }}/xml" download hx-boost="false">XML</a>
+        {% if e.status != "transmitido" %}<button type="button" class="btn btn-danger btn-sm" hx-delete="/fila/{{ e.id }}" hx-confirm="{{ 'Excluir daqui o evento aceito? O recibo some deste computador, mas o evento continua valendo no eSocial.' if e.status == 'aceito' else 'Excluir este evento da fila?' }}" aria-label="Excluir {{ e.tipo }}">Excluir</button>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {{ paginador(paginas, base, "/fila") }}
+  {% else %}<p class="vazio">Nenhum evento aqui.</p>{% endif %}
+</div>
+{% endblock %}

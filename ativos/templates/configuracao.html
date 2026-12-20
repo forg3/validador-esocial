@@ -1,0 +1,44 @@
+{% extends "layout.html" %}
+{% block conteudo %}
+<div class="toolbar"><h1>Empresa e Certificado</h1></div>
+<div class="grid-2">
+  <section class="card">
+    <h3>1. Empresa em uso</h3>
+    <form method="post" hx-post="/configuracao">
+      <div class="campo"><label for="razao_social">Razão social ou nome *</label><input id="razao_social" name="razao_social" value="{{ cfg.razao_social }}" required></div>
+      <div class="campo"><label for="cnpj">CNPJ completo, ou CPF de empregador pessoa física *</label><input id="cnpj" name="cnpj" value="{{ cfg.cnpj|doc }}" maxlength="18" required><span class="ajuda">Aceita o CNPJ novo, com letras. Um CNPJ diferente cria outra empresa na lista abaixo.</span></div>
+      <div class="campo"><label for="ambiente">Ambiente do eSocial</label>
+        <select id="ambiente" name="ambiente"><option value="2"{% if cfg.ambiente == 2 %} selected{% endif %}>2 - Produção Restrita (testes, sem validade)</option><option value="1"{% if cfg.ambiente == 1 %} selected{% endif %}>1 - Produção (validade jurídica)</option></select></div>
+      <button class="btn btn-primario">Gravar empresa</button>
+    </form>
+  </section>
+  <section class="card">
+    <h3>2. Certificado A1</h3>
+    <p>{% if not cfg.certificado_path %}<span class="badge warn">Nenhum certificado</span>{% elif vencido %}<span class="badge err">Vencido em {{ cfg.certificado_valido_ate|dia }}</span>{% elif cfg.certificado_valido_ate %}<span class="badge ok">Válido até {{ cfg.certificado_valido_ate|dia }}</span>{% else %}<span class="badge info">Carregado, validade não conferida</span>{% endif %}</p>
+    <form method="post" hx-post="/configuracao/certificado" hx-encoding="multipart/form-data">
+      <div class="campo"><label for="arquivo_pfx">Arquivo .pfx ou .p12</label><input type="file" id="arquivo_pfx" name="arquivo_pfx" accept=".pfx,.p12" class="campo-arquivo"></div>
+      <div class="campo"><label for="senha_a1">Senha do certificado</label><input type="password" id="senha_a1" name="senha_a1" autocomplete="off" data-senha><span class="ajuda">Não é gravada: é pedida a cada assinatura e envio. O arquivo fica só neste computador. Certificado A3 (cartão ou token) não é aceito.</span></div>
+      <button class="btn btn-primario">Carregar certificado</button>
+      <button type="button" class="btn btn-outline" hx-post="/configuracao/testar" hx-include="#senha_a1" hx-encoding="application/x-www-form-urlencoded">Testar o que já está carregado</button>
+    </form>
+  </section>
+</div>
+<section class="card" id="modo">
+  <h3>3. Envio</h3>
+  <form method="post" hx-post="/configuracao/modo-transmissao" class="linha-form">
+    <label class="visualmente-oculto" for="modo_transmissao">Modo de envio</label>
+    <select id="modo_transmissao" name="modo_transmissao"><option value="simulado">Simulação: nada sai deste computador</option><option value="real"{% if real %} selected{% endif %}>Envio real ao webservice do eSocial</option></select>
+    <button class="btn btn-outline">Aplicar</button>
+  </form>
+  <p class="ajuda">Para enviar por um cliente com o certificado do escritório, a empresa precisa dar procuração eletrônica ao titular do certificado.</p>
+</section>
+{% if perfis|length > 1 %}
+<section class="card">
+  <h3>Empresas cadastradas</h3>
+  <div class="tabela-wrap"><table class="tabela"><thead><tr><th>Empresa</th><th>CNPJ ou CPF</th><th>Ambiente</th><th>Certificado</th><th class="acoes"></th></tr></thead><tbody>
+  {% for p in perfis %}<tr><td><strong>{{ p.razao_social }}</strong></td><td class="mono">{{ p.cnpj|doc }}</td><td>{{ "Produção" if p.ambiente == 1 else "Produção Restrita" }}</td><td>{{ "até " ~ p.certificado_valido_ate|dia if p.certificado_valido_ate else "--" }}</td>
+    <td class="acoes">{% if p.ativo %}<span class="badge ok">Em uso</span>{% else %}<button type="button" class="btn btn-outline btn-sm" hx-post="/perfis/{{ p.id }}/ativar">Usar</button> <button type="button" class="btn btn-danger btn-sm" hx-delete="/perfis/{{ p.id }}" hx-confirm="Tirar {{ p.razao_social }} da lista?">Excluir</button>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endif %}
+{% endblock %}
