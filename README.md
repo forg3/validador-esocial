@@ -88,6 +88,8 @@ Sem a integração, o programa funciona do mesmo jeito. Endereço sem https só 
 - S-8200 e S-8299 não aparecem: só o Judiciário pode enviá-los.
 - Não use comprovantes do modo simulado para cumprir obrigação acessória.
 
+Números de velocidade e memória: [docs/desempenho.md](docs/desempenho.md).
+
 ## Contribuir
 
 Veja [CONTRIBUTING.md](CONTRIBUTING.md). Abra uma issue antes de mudanças grandes. Respondemos em até 48 horas úteis, sem SLA. Histórico de versões em [CHANGELOG.md](CHANGELOG.md).
