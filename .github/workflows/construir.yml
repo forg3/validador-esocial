@@ -120,7 +120,7 @@ jobs:
           python ferramentas/licencas.py | Set-Content -Encoding utf8 dist/LICENCAS-TERCEIROS.txt
           Compress-Archive dist/* "saida/validador-esocial-$v-windows-amd64.zip"
           dotnet tool install --global wix --version 5.*
-          wix build packaging/windows/validador-esocial.wxs -arch x64 -d Version=$(($v -split '-')[0]) -d ExePath=dist/validador-esocial.exe -o "saida/validador-esocial-$v-windows-amd64.msi"
+          wix build packaging/windows/validador-esocial.wxs -arch x64 -pdbtype none -d Version=$(($v -split '-')[0]) -d ExePath=dist/validador-esocial.exe -o "saida/validador-esocial-$v-windows-amd64.msi"
           if ($LASTEXITCODE) { exit 1 }
       - uses: actions/upload-artifact@v4
         with: { name: windows-amd64, path: saida/*, if-no-files-found: error }
