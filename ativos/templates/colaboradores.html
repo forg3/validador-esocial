@@ -1,0 +1,50 @@
+{% extends "layout.html" %}
+{% from "pecas.html" import paginador %}
+{% block conteudo %}
+{% macro campo(nome, rotulo, valor, extra="") %}<div class="campo"><label for="c_{{ nome }}">{{ rotulo }}</label><input id="c_{{ nome }}" name="{{ nome }}" value="{{ valor }}" autocomplete="off" {{ extra|safe }}></div>{% endmacro %}
+<div class="toolbar">
+  <h1>Colaboradores</h1>
+  <form action="/colaboradores" class="filtros"><label class="visualmente-oculto" for="q">Buscar colaborador</label><input type="search" id="q" name="q" value="{{ q }}" placeholder="Nome, CPF, matrícula, cargo"><button class="btn btn-outline">Buscar</button></form>
+</div>
+<details class="card"{% if editar %} open{% endif %}>
+  <summary>{{ "Alterar " ~ editar.nome if editar else "Cadastrar colaborador" }}</summary>
+  <form method="post" hx-post="/colaboradores">
+    <div class="form-grid">
+      {{ campo("nome", "Nome completo *", editar.nome if editar else "", "required") }}
+      {{ campo("cpf", "CPF *", editar.cpf|doc if editar else "", 'required maxlength="14" inputmode="numeric"' ~ (" readonly" if editar else "")) }}
+      {{ campo("matricula", "Matrícula no eSocial", editar.matricula if editar else "") }}
+      {{ campo("cargo", "Cargo", editar.cargo if editar else "") }}
+      {{ campo("cbo", "CBO", editar.cbo if editar else "", 'data-busca="/api/tabela/CBO"') }}
+      {{ campo("data_admissao", "Admissão", editar.data_admissao if editar else "", 'type="date"') }}
+      {{ campo("setor", "Setor", editar.setor if editar else "") }}
+    </div>
+    <button class="btn btn-primario">Gravar</button>
+  </form>
+</details>
+<details class="card">
+  <summary>Importar planilha CSV</summary>
+  <form method="post" hx-post="/colaboradores/importar-csv" hx-encoding="multipart/form-data">
+    <div class="campo"><label for="arquivo_csv">Arquivo CSV</label><input type="file" id="arquivo_csv" name="arquivo_csv" accept=".csv,text/csv" class="campo-arquivo" required>
+    <span class="ajuda">Primeira linha com os títulos: nome, cpf, matricula, cargo, cbo, data_admissao, setor. Só nome e CPF são obrigatórios. <a href="/colaboradores/modelo-csv" download hx-boost="false">Baixar modelo</a>. Quem já existe é atualizado pelo CPF.</span></div>
+    <button class="btn btn-primario">Importar</button>
+  </form>
+</details>
+<div class="card">
+  {% if lista %}
+  <p class="muted">{{ paginas.total }} colaborador(es)</p>
+  <div class="tabela-wrap"><table class="tabela">
+    <thead><tr><th>Nome</th><th>CPF</th><th>Matrícula</th><th>Cargo</th><th>Admissão</th><th class="acoes">Novo evento</th></tr></thead>
+    <tbody>{% for c in lista %}
+    <tr><td><strong>{{ c.nome }}</strong>{% if c.setor %}<br><span class="muted miudo">{{ c.setor }}</span>{% endif %}</td><td class="mono">{{ c.cpf|doc }}</td><td class="mono">{{ c.matricula or "--" }}</td>
+      <td>{{ c.cargo or "--" }}{% if c.cbo %} <span class="muted miudo">CBO {{ c.cbo }}</span>{% endif %}</td><td>{{ c.data_admissao|dia }}</td>
+      <td class="acoes">
+        {% for t in [["S-2240", "Riscos"], ["S-2210", "CAT"], ["S-2220", "ASO"]] %}<a class="btn btn-outline btn-sm" href="/eventos/{{ t[0] }}?colaborador_id={{ c.id }}">{{ t[1] }}</a> {% endfor %}
+        <a class="btn btn-outline btn-sm" href="/colaboradores?{{ base }}&editar={{ c.id }}">Alterar</a>
+        <button type="button" class="btn btn-danger btn-sm" hx-delete="/colaboradores/{{ c.id }}" hx-confirm="Excluir {{ c.nome }}? Os eventos continuam na fila." aria-label="Excluir {{ c.nome }}">Excluir</button>
+      </td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {{ paginador(paginas, base, "/colaboradores") }}
+  {% else %}<p class="vazio">Nenhum colaborador encontrado.</p>{% endif %}
+</div>
+{% endblock %}

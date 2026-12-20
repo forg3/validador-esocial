@@ -1,0 +1,49 @@
+{%- macro entrada(q, i) -%}
+{%- set id = i.caminho -%}
+{%- if q.opcoes -%}
+<select id="{{ id }}" name="{{ id }}"{% if q.obrigatorio %} required{% endif %}>
+  <option value=""></option>
+  {% set achou = namespace(v=false) %}
+  {% for o in q.opcoes %}<option value="{{ o[0] }}"{% if o[0] == i.valor %}{% set achou.v = true %} selected{% endif %}>{{ o[0] }}{% if o[1] %} - {{ o[1] }}{% endif %}</option>{% endfor %}
+  {% if i.valor and not achou.v %}<option value="{{ i.valor }}" selected>{{ i.valor }} (não existe no leiaute)</option>{% endif %}
+</select>
+{%- else -%}
+<input type="{{ q.tipo }}" id="{{ id }}" name="{{ id }}" value="{{ i.valor }}" autocomplete="off"{% if q.obrigatorio %} required{% endif %}{% if q.tabela %} data-busca="/api/tabela/{{ q.tabela }}" placeholder="Digite o código ou parte do nome"{% elif q.nome == "cpfTrab" %} data-busca="/api/colaboradores" placeholder="CPF, nome ou matrícula"{% endif %}>
+{%- endif -%}
+{%- endmacro -%}
+
+{%- macro um(q, i) -%}
+{%- if q.grupo -%}
+<div class="parte" data-parte>
+  <input type="hidden" name="{{ i.caminho }}" value="">
+  {% if i.removivel %}<button type="button" class="btn btn-outline btn-sm parte-tirar" data-tirar>Retirar</button>{% endif %}
+  <div class="form-grid">{{ quadros(i.filhos) }}</div>
+</div>
+{%- else -%}
+<div class="linha-form" data-parte>{{ entrada(q, i) }}{% if q.repete %}<button type="button" class="btn btn-outline btn-sm" data-tirar>Retirar</button>{% endif %}</div>
+{%- endif -%}
+{%- endmacro -%}
+
+{%- macro ajuda(q) -%}
+{% if q.ajuda %}<details class="regra"><summary>Regra oficial</summary>{% for a in q.ajuda %}<p>{{ a }}</p>{% endfor %}</details>{% endif %}
+{%- endmacro -%}
+
+{%- macro quadros(lista) -%}
+{% for q in lista %}
+{% if q.grupo %}
+<fieldset class="grupo-campos{% if not q.itens %} fechado{% endif %}" data-grupo>
+  <legend>{{ q.rotulo }} <code>{{ q.nome }}</code>{% if q.obrigatorio %} <span class="req">*</span>{% elif q.escolha %} <span class="muted">(uma das opções)</span>{% else %} <span class="muted">(se houver)</span>{% endif %}</legend>
+  {{ ajuda(q) }}
+  <div data-itens>{% for i in q.itens %}{{ um(q, i) }}{% endfor %}</div>
+  {% if q.repete or not q.obrigatorio %}<button type="button" class="btn btn-outline btn-sm" data-incluir="{{ q.caminho }}"{% if q.repete %} data-repete{% endif %}{% if q.itens and not q.repete %} hidden{% endif %}>Incluir{% if q.itens and q.repete %} outro{% endif %}</button>{% endif %}
+</fieldset>
+{% else %}
+<div class="campo" data-grupo>
+  <label for="{{ q.itens[0].caminho if q.itens else q.caminho }}">{{ q.rotulo }}{% if q.obrigatorio %} <span class="req">*</span>{% endif %} <code>{{ q.nome }}</code></label>
+  <div data-itens>{% for i in q.itens %}{{ um(q, i) }}{% endfor %}</div>
+  {% if q.repete %}<button type="button" class="btn btn-outline btn-sm" data-incluir="{{ q.caminho }}" data-repete>Incluir</button>{% endif %}
+  {{ ajuda(q) }}
+</div>
+{% endif %}
+{% endfor %}
+{%- endmacro -%}

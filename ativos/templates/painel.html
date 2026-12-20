@@ -1,0 +1,33 @@
+{% extends "layout.html" %}
+{% block conteudo %}
+<div class="toolbar">
+  <h1>Painel</h1>
+  <div class="filtros"><a href="/fila" class="btn btn-outline">Ver a fila</a><a href="/eventos" class="btn btn-primario">Novo evento</a></div>
+</div>
+{% if not cfg.cnpj %}<div class="flash flash-err">Comece por <a href="/configuracao">Empresa e Certificado</a>: sem CNPJ nenhum evento é gravado.</div>{% endif %}
+<div class="kpi-grid">
+  {% for k in [["Colaboradores", colaboradores, "/colaboradores", ""], ["Prontos para assinar", prontos, "/fila?status=pronto", "kpi-warn" if prontos else ""], ["Assinados", assinados, "/fila?status=assinado", ""], ["Aguardando recibo", transmitidos, "/fila?status=transmitido", ""], ["Aceitos", aceitos, "/fila?status=aceito", "kpi-ok"], ["Com erro", rejeitados, "/fila?status=rejeitado", "kpi-err" if rejeitados else ""]] %}
+  <a class="kpi {{ k[3] }}" href="{{ k[2] }}"><div class="kpi-label">{{ k[0] }}</div><div class="kpi-valor">{{ k[1] }}</div></a>
+  {% endfor %}
+</div>
+{% for g in grupos %}
+<section class="setor-card">
+  <div class="setor-card-header"><h3 class="setor-card-titulo">{{ g.nome }}</h3><span class="badge neutral">{{ g.eventos|length }}</span></div>
+  <div class="setor-grid-acoes">
+    {% for ev in g.eventos %}<a href="/eventos/{{ ev.codigo }}" class="acao-rapida-btn"><strong>{{ ev.codigo }}</strong><span>{{ ev.nome }}</span></a>{% endfor %}
+  </div>
+</section>
+{% endfor %}
+<section class="card">
+  <h3>Últimos eventos</h3>
+  {% if recentes %}
+  <div class="tabela-wrap"><table class="tabela">
+    <thead><tr><th>Evento</th><th>Trabalhador</th><th>Criado em</th><th>Situação</th><th>Recibo</th></tr></thead>
+    <tbody>{% for e in recentes %}
+      <tr><td><strong>{{ e.tipo }}</strong></td><td>{{ e.nome or "--" }}</td><td>{{ e.criado_em|quando }}</td>
+        <td><span class="badge {{ e.status|cor(e.protocolo) }}">{{ e.status|situacao(e.protocolo) }}</span></td><td class="mono">{{ e.recibo or "--" }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="vazio">Nenhum evento ainda.</p>{% endif %}
+</section>
+{% endblock %}

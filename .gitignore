@@ -8,7 +8,7 @@
 *.dylib
 
 # Dados locais e banco SQLite
-/dados/
+dados/
 *.db
 *.db-wal
 *.db-shm
@@ -34,3 +34,5 @@
 
 # Configuracao local de ferramentas de IA (nunca versionar)
 /.opencode/
+/target/
+/saida/

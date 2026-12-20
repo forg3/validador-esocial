@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Validador eSocial
+Comment=Gera, valida, assina e transmite eventos do eSocial
+Exec=validador-esocial
+Icon=validador-esocial
+Terminal=true
+Categories=Office;Finance;
+Keywords=eSocial;SST;CAT;ASO;

@@ -1,0 +1,296 @@
+name: Testar e empacotar
+
+on:
+  push:
+    branches: [main, rust]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  qualidade:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xmlsec1
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Assinatura conferida por outro programa (xmlsec1)
+        run: cargo test --locked --test leiautes -- --ignored
+
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arq: amd64, maquina: ubuntu-24.04, imagem: x86_64 }
+          - { arq: arm64, maquina: ubuntu-24.04-arm, imagem: aarch64 }
+    runs-on: ${{ matrix.maquina }}
+    # glibc 2.28: o executável abre do Debian 10, Ubuntu 20.04 e RHEL 8 em diante.
+    container: quay.io/pypa/manylinux_2_28_${{ matrix.imagem }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: dnf install -y perl-core perl-IPC-Cmd perl-Time-Piece
+      - name: Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: cargo test --locked --release
+      - run: cargo build --locked --release
+      - name: Roteiro comparativo
+        env: { SAIDA: 'linux-${{ matrix.arq }}.tsv' }
+        run: cargo test --locked --release --test plataforma -- --ignored
+      - uses: actions/upload-artifact@v4
+        with: { name: 'roteiro-linux-${{ matrix.arq }}', path: 'linux-${{ matrix.arq }}.tsv', if-no-files-found: error }
+      - name: Pacotes
+        env:
+          ARQ: ${{ matrix.arq }}
+          NFPM: 2.43.0
+        run: |
+          VERSAO=$(target/release/validador-esocial -versao); export VERSAO
+          mkdir -p dist saida nfpm
+          cp target/release/validador-esocial LICENSE README.md CHANGELOG.md dist/
+          python3 ferramentas/licencas.py > dist/LICENCAS-TERCEIROS.txt
+          tar -C dist -czf "saida/validador-esocial-$VERSAO-linux-$ARQ.tar.gz" .
+          curl -fsSL "https://github.com/goreleaser/nfpm/releases/download/v$NFPM/nfpm_${NFPM}_Linux_${{ matrix.imagem == 'aarch64' && 'arm64' || 'x86_64' }}.tar.gz" | tar -C nfpm -xz nfpm
+          for p in deb rpm archlinux; do nfpm/nfpm package -f packaging/nfpm.yaml -p $p -t saida/; done
+          ls -l saida
+      - uses: actions/upload-artifact@v4
+        with: { name: 'linux-${{ matrix.arq }}', path: 'saida/*', if-no-files-found: error }
+
+  instalar-linux:
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        imagem: ['debian:12', 'debian:13', 'ubuntu:20.04', 'ubuntu:22.04', 'ubuntu:24.04', 'fedora:latest', 'almalinux:8', 'opensuse/leap:15.6', 'archlinux:latest']
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: linux-amd64, path: saida }
+      - name: Instalar o pacote e abrir em ${{ matrix.imagem }}
+        run: |
+          docker run --rm -v "$PWD:/r:ro" ${{ matrix.imagem }} sh -euc '
+            if command -v apt-get; then apt-get update -qq; apt-get install -y -qq curl /r/saida/*.deb
+            elif command -v pacman; then pacman -Sy --noconfirm curl; pacman -U --noconfirm /r/saida/*.pkg.tar.zst
+            elif command -v zypper; then zypper -n install curl; zypper -n install --allow-unsigned-rpm /r/saida/*.rpm
+            else dnf install -y /r/saida/*.rpm; command -v curl || dnf install -y curl; fi
+            sh /r/packaging/experimentar.sh validador-esocial'
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal; rustup default stable
+      # A compilação do OpenSSL leva quase todo o tempo; guardada antes do MSI, vale mesmo se ele falhar.
+      - id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: target
+          key: windows-${{ hashFiles('Cargo.lock', 'src/**', 'ativos/**', 'tests/**') }}
+          restore-keys: windows-
+      - run: cargo test --locked --release
+      - run: cargo build --locked --release
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with: { path: target, key: '${{ steps.cache.outputs.cache-primary-key }}' }
+      - name: Roteiro comparativo
+        env: { SAIDA: 'windows-amd64.tsv' }
+        run: cargo test --locked --release --test plataforma -- --ignored
+      - uses: actions/upload-artifact@v4
+        with: { name: 'roteiro-windows-amd64', path: 'windows-amd64.tsv', if-no-files-found: error }
+      - name: Pacotes
+        shell: pwsh
+        run: |
+          $v = & target/release/validador-esocial.exe -versao
+          "VERSAO=$v" | Out-File $env:GITHUB_ENV -Append
+          New-Item -ItemType Directory dist, saida | Out-Null
+          Copy-Item target/release/validador-esocial.exe, LICENSE, README.md, CHANGELOG.md dist
+          python ferramentas/licencas.py | Set-Content -Encoding utf8 dist/LICENCAS-TERCEIROS.txt
+          Compress-Archive dist/* "saida/validador-esocial-$v-windows-amd64.zip"
+          dotnet tool install --global wix --version 5.*
+          wix build packaging/windows/validador-esocial.wxs -arch x64 -pdbtype none -d Version=$(($v -split '-')[0]) -d ExePath=dist/validador-esocial.exe -o "saida/validador-esocial-$v-windows-amd64.msi"
+          if ($LASTEXITCODE) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with: { name: windows-amd64, path: saida/*, if-no-files-found: error }
+
+  instalar-windows:
+    needs: windows
+    strategy:
+      fail-fast: false
+      matrix:
+        # windows-11-arm roda o executável de 64 bits pela emulação do próprio Windows.
+        maquina: [windows-2022, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.maquina }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: windows-amd64, path: saida }
+      - shell: pwsh
+        run: ./packaging/windows/experimentar.ps1 (Get-ChildItem saida/*.msi).FullName
+
+  atualizar-windows:
+    needs: windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: windows-amd64, path: saida }
+      - name: Instalar a 1.4, usar e atualizar por cima
+        shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release download v1.4.0-alpha -p '*.msi' -D antigo
+          ./packaging/windows/experimentar.ps1 (Get-ChildItem saida/*.msi).FullName -De (Get-ChildItem antigo/*.msi).FullName
+
+  navegadores:
+    needs: [linux, windows, macos]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { maquina: ubuntu-24.04, pacote: linux-amd64, nomes: 'chromium firefox webkit' }
+          - { maquina: windows-latest, pacote: windows-amd64, nomes: 'msedge chrome firefox' }
+          - { maquina: macos-15, pacote: macos-arm64, nomes: 'webkit chrome' }
+    runs-on: ${{ matrix.maquina }}
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13' }
+      - uses: actions/download-artifact@v5
+        with: { name: '${{ matrix.pacote }}', path: saida }
+      - run: |
+          mkdir p
+          case "$RUNNER_OS" in Windows) 7z x -o./p saida/*.zip > /dev/null;; *) tar -C p -xzf saida/*.tar.gz;; esac
+          pip install -q playwright==1.57.0
+          for n in ${{ matrix.nomes }}; do case $n in chrome|msedge) ;; *) python -m playwright install --with-deps $n > /dev/null;; esac; done
+          python ferramentas/navegadores.py p/validador-esocial ${{ matrix.nomes }}
+
+  comparar:
+    needs: [linux, windows, macos]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { pattern: 'roteiro-*', path: roteiros, merge-multiple: true }
+      - name: O mesmo resultado em todos os sistemas
+        run: |
+          set -o pipefail
+          python3 ferramentas/comparar.py roteiros/*.tsv | tee comparacao.md
+          cat comparacao.md >> "$GITHUB_STEP_SUMMARY"
+
+  instalar-macos:
+    needs: macos
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arq: arm64, maquina: macos-26 }
+    runs-on: ${{ matrix.maquina }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: 'macos-${{ matrix.arq }}', path: saida }
+      - run: mkdir p && tar -C p -xzf saida/*.tar.gz && sh packaging/experimentar.sh p/validador-esocial
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arq: arm64, maquina: macos-15 }
+          - { arq: amd64, maquina: macos-15-intel }
+    runs-on: ${{ matrix.maquina }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo test --locked --release
+      - run: cargo build --locked --release
+      - name: Roteiro comparativo
+        env: { SAIDA: 'macos-${{ matrix.arq }}.tsv' }
+        run: cargo test --locked --release --test plataforma -- --ignored
+      - uses: actions/upload-artifact@v4
+        with: { name: 'roteiro-macos-${{ matrix.arq }}', path: 'macos-${{ matrix.arq }}.tsv', if-no-files-found: error }
+      - name: Pacote
+        run: |
+          v=$(target/release/validador-esocial -versao)
+          mkdir -p dist saida
+          cp target/release/validador-esocial LICENSE README.md CHANGELOG.md dist/
+          python3 ferramentas/licencas.py > dist/LICENCAS-TERCEIROS.txt
+          tar -C dist -czf "saida/validador-esocial-$v-macos-${{ matrix.arq }}.tar.gz" .
+          sh packaging/experimentar.sh dist/validador-esocial "$v"
+      - uses: actions/upload-artifact@v4
+        with: { name: 'macos-${{ matrix.arq }}', path: 'saida/*', if-no-files-found: error }
+
+  homebrew:
+    needs: [linux, macos]
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { path: saida, merge-multiple: true }
+      - name: Instalar pela fórmula e abrir
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          brew tap-new --no-git local/teste
+          sh packaging/macos/formula.sh "$v" "file://$PWD/saida" saida > "$(brew --repository)/Library/Taps/local/homebrew-teste/Formula/validador-esocial.rb"
+          brew install local/teste/validador-esocial
+          brew test local/teste/validador-esocial
+          sh packaging/experimentar.sh "$(brew --prefix)/bin/validador-esocial" "$v"
+          mkdir formula
+          sh packaging/macos/formula.sh "$v" "https://github.com/${{ github.repository }}/releases/download/v$v" saida > formula/validador-esocial.rb
+      - uses: actions/upload-artifact@v4
+        with: { name: homebrew, path: formula/*, if-no-files-found: error }
+
+  publicar:
+    if: github.ref_type == 'tag'
+    needs: [qualidade, instalar-linux, instalar-windows, atualizar-windows, instalar-macos, comparar, navegadores, homebrew]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { path: saida, merge-multiple: true }
+      # Antes da release: chave vencida não pode deixar a publicação pela metade.
+      - name: Entrar no registro de containers
+        run: |
+          echo "${{ secrets.CR_PAT || github.token }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+      # O GitHub troca ~ por ponto no nome do arquivo; trocado aqui, o nome casa com o das somas.
+      - run: |
+          rm saida/*.tsv
+          for f in saida/*~*; do mv "$f" "$(echo "$f" | tr '~' .)"; done
+      - name: Release
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          [ "$v" = "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" ] || { echo "a tag não é a versão do Cargo.toml"; exit 1; }
+          awk -v v="$v" '/^## \[/{f=index($0,"["v"]")>0; next} f' CHANGELOG.md > notas.md
+          (cd saida && sha256sum * > SHA256SUMS.txt)
+          case "$v" in *-*) tipo=--prerelease;; *) tipo=--latest;; esac
+          gh release create "$GITHUB_REF_NAME" saida/* --title "Validador eSocial $v" --notes-file notas.md $tipo
+      - name: Imagem de container
+        run: |
+          for a in amd64 arm64; do mkdir -p dist/$a; tar -C dist/$a -xzf saida/*-linux-$a.tar.gz; done
+          imagem=ghcr.io/${{ github.repository }}
+          docker run --privileged --rm tonistiigi/binfmt --install arm64
+          docker buildx create --use
+          docker buildx build --platform linux/amd64,linux/arm64 --push \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+            -t "$imagem:$GITHUB_REF_NAME" -t "$imagem:latest" .

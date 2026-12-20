@@ -1,0 +1,18 @@
+{% extends "layout.html" %}
+{% from "campos.html" import quadros as desenhar %}
+{% block conteudo %}
+<div class="toolbar">
+  <div><h1>{{ ev.codigo }} <span class="titulo-fino">{{ ev.nome }}</span></h1><p class="muted">{{ ev.descricao }} <strong>Prazo:</strong> {{ ev.prazo }}</p></div>
+  <a href="{{ '/fila' if id else '/eventos' }}" class="btn btn-outline">Voltar</a>
+</div>
+{% if erros %}
+<div class="flash flash-err" role="alert" id="erros"><strong>Falta corrigir {{ erros|length }} ponto(s). Nada foi gravado.</strong>
+  <ul>{% for e in erros %}<li>{% if e.caminho %}<a href="#{{ e.caminho }}" data-campo="{{ e.caminho }}">{{ e.texto }}</a>{% else %}{{ e.texto }}{% endif %}</li>{% endfor %}</ul></div>
+{% endif %}
+<form method="post" action="/eventos/{{ ev.codigo }}" hx-post="/eventos/{{ ev.codigo }}" hx-push-url="false" class="card" data-evento="{{ ev.codigo }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <input type="hidden" name="_id" value="{{ id }}">
+  <div class="form-grid">{{ desenhar(quadros) }}</div>
+  <div class="form-acoes"><button class="btn btn-primario">{{ "Gravar a correção" if id else "Conferir e gravar na fila" }}</button></div>
+</form>
+{% endblock %}
