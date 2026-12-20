@@ -476,6 +476,16 @@ impl Banco {
         Ok(n)
     }
 
+    /// Volta para "assinado", pronto para enviar de novo.
+    pub fn liberar(&self, id: &str) -> Res<bool> {
+        let n = self.c().execute(
+            "UPDATE evento SET status = 'assinado', mensagem_retorno = 'Liberado para novo envio. Protocolo anterior: ' || protocolo,
+                protocolo = '', atualizado_em = ?2 WHERE id = ?1 AND status = 'transmitido'",
+            params![id, agora()],
+        )?;
+        Ok(n > 0)
+    }
+
     /// Recibo que a pessoa viu no portal do eSocial, quando a resposta não chegou aqui.
     pub fn gravar_recibo(&self, id: &str, recibo: &str) -> Res<bool> {
         let n = self.c().execute(

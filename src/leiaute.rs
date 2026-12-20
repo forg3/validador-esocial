@@ -345,8 +345,12 @@ impl Leiaute {
             .descendants()
             .find(|n| n.is_element() && n.tag_name().name() == self.tag)
             .ok_or_else(|| format!("o XML não tem <{}>", self.tag))?;
+        self.ler_elemento(alvo)
+    }
+
+    pub fn ler_elemento(&self, evento: Node) -> Result<Campos, String> {
         let mut c = Campos::new();
-        Self::ler_nos(&self.nos, alvo, "", &mut c)?;
+        Self::ler_nos(&self.nos, evento, "", &mut c)?;
         Ok(c)
     }
 

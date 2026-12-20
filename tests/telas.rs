@@ -194,10 +194,14 @@ fn lote_importado_traz_todos_os_eventos() {
     let (a, id) = pronta("http://127.0.0.1:1");
     let x = a.xml(&id);
     let um = &x[x.find("<eSocial").unwrap()..];
-    let lote = format!("<lote xmlns='urn:x'><evento>{um}</evento><evento>{um}</evento></lote>");
+    // Sem <eSocial> próprio e com prefixo declarado lá em cima, como alguns sistemas exportam.
+    let nu = &um[um.find("<evtMonit").unwrap()..um.find("<Signature").unwrap_or(um.find("</eSocial").unwrap())];
+    let outro = nu.replace("11144477735", "52998224725").replace("<", "<z:").replace("<z:/", "</z:");
+    let lote = format!("<lote xmlns:z='urn:x'>{nu}{outro}</lote>");
     let r = a.enviar_arquivo("/eventos/importar", "arquivo_xml", "l.xml", lote.as_bytes(), &[]);
     assert!(!r.corpo.contains("flash-err"), "{}", so_erros(&r.corpo));
     assert_eq!(a.ids().len(), 3);
+    assert_eq!(a.ids().iter().filter(|i| a.xml(i).contains("52998224725")).count(), 1);
 }
 
 #[test]
@@ -206,12 +210,14 @@ fn canteiro_corrigido_troca_o_xml() {
     let n = std::sync::atomic::AtomicU32::new(0);
     let c = Falso::novo(move |_, _| {
         let v = n.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        (200, format!(r#"{{"eventos":[{{"id":"7","tipo":"S-2210","ambiente":"restrita","xml":"<x v='{v}'/>"}}]}}"#))
+        (200, format!(r#"{{"eventos":[{{"id":"7","tipo":"S-2210","ambiente":"restrita","xml":"{}"}}]}}"#, ["<evtCAT/>", "<lixo/>", "<evtCAT></evtCAT>"][v as usize]))
     });
     Canteiro { url: c.url.clone(), token: "t".into() }.salvar(&dir).unwrap();
     let a = App::em(dir, Some("senha de teste"), &[]);
     a.post("/canteiro/buscar", &[("a", "b")]);
-    assert!(a.xml("cp-7").contains("v='0'"), "{}", a.xml("cp-7"));
+    assert!(a.xml("cp-7").contains("<evtCAT/>"), "{}", a.xml("cp-7"));
+    a.post("/canteiro/buscar", &[("a", "b")]);
+    assert!(a.xml("cp-7").contains("<evtCAT/>"), "XML ilegível não troca o bom");
     let r = a.post("/canteiro/buscar", &[("a", "b")]);
-    assert!(r.corpo.contains("assine de novo") && a.xml("cp-7").contains("v='1'"));
+    assert!(r.corpo.contains("assine de novo") && a.xml("cp-7").contains("</evtCAT>"));
 }

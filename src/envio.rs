@@ -103,35 +103,23 @@ pub fn importar(b: &Banco, texto: &str) -> Vec<Result<String, Vec<Problema>>> {
         Ok(d) => d,
         Err(e) => return um(format!("XML malformado: {e}")),
     };
-    let achados: Vec<_> = d.descendants().filter(|n| catalogo::por_tag(n.tag_name().name()).is_some()).collect();
-    match achados.as_slice() {
-        [] => um("o arquivo não é um evento do eSocial enviado pelo empregador".into()),
-        [_] => vec![importar_um(b, t)],
-        // Cada um está no seu próprio <eSocial>, que traz o namespace.
-        v => v.iter().map(|n| importar_um(b, &t[n.parent_element().unwrap_or(*n).range()])).collect(),
-    }
+    let eventos = d.descendants().filter_map(|n| Some((n, catalogo::por_tag(n.tag_name().name())?)));
+    let r: Vec<_> = eventos.map(|(n, ev)| importar_um(b, n, ev)).collect();
+    if r.is_empty() { um("o arquivo não é um evento do eSocial enviado pelo empregador".into()) } else { r }
 }
 
 /// A assinatura que o XML trouxer é descartada.
-fn importar_um(b: &Banco, t: &str) -> Result<String, Vec<Problema>> {
+fn importar_um(b: &Banco, n: roxmltree::Node, ev: &catalogo::Evento) -> Result<String, Vec<Problema>> {
     let um = |e: String| vec![Problema::from(e)];
-    let (ev, declarante) = {
-        let d = Document::parse(t).map_err(|e| um(format!("XML malformado: {e}")))?;
-        let mut tags = d.descendants().filter(roxmltree::Node::is_element);
-        let Some((n, ev)) = tags.find_map(|n| Some((n, catalogo::por_tag(n.tag_name().name())?))) else {
-            return Err(um("evento não reconhecido".into()));
-        };
-        let emp = n.children().find(|c| c.tag_name().name() == "ideEmpregador");
-        let nr = emp.and_then(|e| e.children().find(|c| c.tag_name().name() == "nrInsc")).and_then(|n| n.text());
-        (ev, nr.unwrap_or_default().trim().to_string())
-    };
+    let emp = n.children().find(|c| c.tag_name().name() == "ideEmpregador");
+    let nr = emp.and_then(|e| e.children().find(|c| c.tag_name().name() == "nrInsc")).and_then(|n| n.text());
+    let declarante = nr.unwrap_or_default().trim();
     let cfg = b.config().map_err(|e| um(banco(e)))?;
     let dono = documento::empregador(&cfg.cnpj).map(|e| e.1).unwrap_or_default();
     if !dono.is_empty() && !declarante.is_empty() && !declarante.starts_with(&dono) {
         return Err(um(format!("o evento é do empregador {declarante}, mas a empresa em uso é {dono}")));
     }
-    let l = leiaute_de(ev).map_err(um)?;
-    let mut campos = l.ler(t).map_err(um)?;
+    let mut campos = leiaute_de(ev).and_then(|l| l.ler_elemento(n)).map_err(um)?;
     gravar(b, ev, &mut campos, None)
 }
 

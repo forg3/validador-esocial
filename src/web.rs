@@ -854,9 +854,7 @@ fn livre(e: &Estado) -> Option<std::sync::MutexGuard<'_, ()>> {
 fn resolver(e: &Estado, q: &Req, id: &str, acao: &str) -> Saida {
     let Some(_vez) = livre(e) else { return voltar(e, q, errado(OCUPADO)) };
     let a = if acao == "liberar" {
-        let p = bd(e.banco.evento(id))?.map_or(String::new(), |x| x.protocolo);
-        let m = format!("Liberado para novo envio. O protocolo anterior era {p}.");
-        match bd(e.banco.mudar(id, &["transmitido"], "assinado", &m))? {
+        match bd(e.banco.liberar(id))? {
             true => certo("Evento liberado para novo envio."),
             false => errado("Só evento aguardando recibo pode ser liberado."),
         }
@@ -996,14 +994,16 @@ fn canteiro_buscar(e: &Estado) -> Saida {
             continue;
         }
         let id = format!("{}{}", canteiro::PREFIXO, p.id);
-        let campos = envio::leiaute_de(ev)?.ler(&p.xml).unwrap_or_default();
+        let lido = envio::leiaute_de(ev)?.ler(&p.xml);
+        let legivel = lido.is_ok();
+        let campos = lido.unwrap_or_default();
         let cpf = campos.get("ideVinculo/cpfTrab").map_or("", String::as_str);
         if bd(e.banco.inserir_evento(&id, ev.codigo, p.ambiente(), cpf, &p.xml))? {
             novos += 1;
             continue;
         }
         // Corrigido lá e ainda não enviado daqui: vale o novo. Com protocolo, o resultado precisa voltar antes.
-        let velho = bd(e.banco.evento(&id))?.is_some_and(|x| x.protocolo.is_empty() && x.xml_gerado != p.xml);
+        let velho = legivel && bd(e.banco.evento(&id))?.is_some_and(|x| x.protocolo.is_empty() && x.xml_gerado != p.xml);
         if velho && bd(e.banco.corrigir_evento(&id, ev.codigo, p.ambiente(), cpf, &p.xml))? { mudou += 1 } else { tinha += 1 }
     }
     let mut t = format!("{novos} evento(s) novo(s); {tinha} já estava(m) aqui.");
