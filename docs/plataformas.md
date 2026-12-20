@@ -41,6 +41,10 @@ As máquinas são diferentes; os números servem para ver se algum sistema ficou
 
 Na versão 2 a conferência pelo XSD está dentro do programa, e os dados ficam na pasta do usuário.
 
+## Governo
+
+Em 20/12/2026, com e-CNPJ A1 real, a Produção Restrita aceitou uma admissão (S-2200) e um ASO (S-2220) de trabalhador fictício, os dois com código 201 e recibo. Teste: `tests/restrita.rs`, no Linux.
+
 ## Não testado
 
-Windows 10 e Windows 11 em processador Intel ou AMD, macOS 11 a 14, o aplicativo Safari e envio de evento com certificado ICP-Brasil real.
+Windows 10 e Windows 11 em processador Intel ou AMD, macOS 11 a 14, o aplicativo Safari e a aceitação, pelo governo, dos outros 38 eventos.
