@@ -1,66 +1,75 @@
 # Eventos do eSocial (leiaute S-1.3)
 
-Catálogo dos 36 eventos do Validador eSocial, por área. Os eventos de SST e de tabelas S-1000, S-1005, S-2200, S-2210, S-2220 e S-2240 têm gerador próprio, validado contra o XSD oficial.
+Os 40 eventos que o empregador envia. Todos têm tela montada a partir do XSD oficial e passam pela mesma conferência, assinatura e envio.
 
-O eSocial é composto por **36 eventos** organizados por competência técnica e departamento responsável:
+## Contabilidade e Folha
 
-### 🛡️ SESMT & Engenharia de Segurança do Trabalho
-| Evento | Nome do Evento | Categoria | Prazo Legal (MOS S-1.3) |
-| :--- | :--- | :--- | :--- |
-| **S-1005** | Tabela de Estabelecimentos, Obras ou Unidades | Tabelas | Até dia 15 do mês seguinte ao início ou alteração |
-| **S-2210** | Comunicação de Acidente de Trabalho (CAT) | Não Periódico | 1º dia útil seguinte; imediato em caso de morte |
-| **S-2240** | Condições Ambientais do Trabalho - Agentes Nocivos | Não Periódico | Até dia 15 do mês subsequente à admissão/alteração |
+| Evento | Nome | Prazo |
+| :-- | :-- | :-- |
+| **S-1000** | Informações do Empregador/Contribuinte/Órgão Público | Antes de qualquer outro evento do eSocial e até o dia 15 do mês subsequente à alteração. |
+| **S-1005** | Tabela de Estabelecimentos, Obras ou Unidades de Órgãos Públicos | Antes de enviar eventos que referenciem o estabelecimento e até o dia 15 do mês seguinte ao de início da atividade. |
+| **S-1010** | Tabela de Rubricas | Antes do envio dos eventos periódicos de remuneração (S-1200) e desligamento (S-2299). |
+| **S-1020** | Tabela de Lotações Tributárias | Antes do envio de qualquer evento de remuneração de trabalhadores vinculados à lotação. |
+| **S-1200** | Remuneração de Trabalhador vinculado ao Regime Geral de Previd. Social | Até o dia 15 do mês seguinte ao do período de apuração (ou dia útil anterior). |
+| **S-1210** | Pagamentos de Rendimentos do Trabalho | Até o dia 15 do mês subsequente ao mês em que o pagamento foi efetivamente realizado. |
+| **S-1260** | Comercialização da Produção Rural Pessoa Física | Até o dia 15 do mês subsequente ao da comercialização da produção. |
+| **S-1270** | Contratação de Trabalhadores Avulsos Não Portuários | Até o dia 15 do mês subsequente ao da prestação dos serviços. |
+| **S-1280** | Informações Complementares aos Eventos Periódicos | Até o dia 15 do mês seguinte ao do período de apuração. |
+| **S-1298** | Reabertura dos Eventos Periódicos | Sempre que for necessário retificar ou incluir informações na folha já encerrada pelo S-1299. |
+| **S-1299** | Fechamento dos Eventos Periódicos | Até o dia 15 do mês seguinte ao do período de apuração. |
 
-### 🩺 Clínicas de Medicina Ocupacional (SST)
-| Evento | Nome do Evento | Categoria | Prazo Legal (MOS S-1.3) |
-| :--- | :--- | :--- | :--- |
-| **S-2220** | Monitoramento da Saúde do Trabalhador (ASO) | Não Periódico | Até dia 15 do mês subsequente à emissão do exame |
+## Jurídico
 
-### 👥 Recursos Humanos & Departamento Pessoal (RH / DP)
-| Evento | Nome do Evento | Categoria | Prazo Legal (MOS S-1.3) |
-| :--- | :--- | :--- | :--- |
-| **S-2190** | Registro Preliminar de Trabalhador | Não Periódico | Até o final do dia anterior ao início da prestação |
-| **S-2200** | Cadastramento Inicial do Vínculo e Admissão | Não Periódico | Até dia 15 do mês seguinte (ou dia anterior ao início) |
-| **S-2205** | Alteração de Dados Cadastrais do Trabalhador | Não Periódico | Até dia 15 do mês subsequente à alteração |
-| **S-2206** | Alteração de Contrato de Trabalho | Não Periódico | Até dia 15 do mês subsequente à alteração |
-| **S-2230** | Afastamento Temporário | Não Periódico | Conforme motivo (dia 15 do mês subsequente ou até 16º dia) |
-| **S-2231** | Cessão / Exercício em Outro Órgão | Não Periódico | Até dia 15 do mês subsequente |
-| **S-2298** | Reintegração / Outros Provimentos | Não Periódico | Até dia 15 do mês subsequente |
-| **S-2299** | Desligamento | Não Periódico | Até 10 dias após o término ou dia 15 |
-| **S-2300** | Trabalhador Sem Vínculo de Emprego - Início | Não Periódico | Até dia 15 do mês subsequente ao início |
-| **S-2306** | Trabalhador Sem Vínculo de Emprego - Alteração | Não Periódico | Até dia 15 do mês subsequente à alteração |
-| **S-2399** | Trabalhador Sem Vínculo de Emprego - Término | Não Periódico | Até dia 15 do mês subsequente |
-| **S-3000** | Exclusão de Eventos | Não Periódico | Sempre que houver necessidade de cancelamento |
+| Evento | Nome | Prazo |
+| :-- | :-- | :-- |
+| **S-1070** | Tabela de Processos Administrativos/Judiciais | Até o dia 15 do mês subsequente ao da contestação ou antes do envio de eventos que referenciem o processo. |
+| **S-2500** | Processo Trabalhista | Até o dia 15 do mês subsequente ao do trânsito em julgado da decisão ou homologação do acordo. |
+| **S-2501** | Informações de Tributos Decorrentes de Processo Trabalhista | Até o dia 15 do mês subsequente ao do pagamento da condenação/acordo judicial. |
+| **S-2555** | Solicitação de Consolidação das Informações de Tributos Decorrentes de Processo Trabalhista | Até o dia 15 do mês subsequente ao do pagamento da obrigação. |
+| **S-3500** | Exclusão de Eventos - Processo Trabalhista | Quando for preciso cancelar o evento enviado. |
 
-### 💰 Contabilidade, Fiscal & Folha de Pagamento
-| Evento | Nome do Evento | Categoria | Prazo Legal (MOS S-1.3) |
-| :--- | :--- | :--- | :--- |
-| **S-1000** | Informações do Empregador / Contribuinte | Tabelas | Antes de qualquer outro evento |
-| **S-1010** | Tabela de Rubricas da Folha de Pagamento | Tabelas | Antes do envio dos eventos de remuneração |
-| **S-1020** | Tabela de Lotações Tributárias | Tabelas | Antes dos eventos de remuneração |
-| **S-1200** | Remuneração de Trabalhador vinculado ao RGPS | Periódico | Até dia 15 do mês subsequente à competência |
-| **S-1210** | Pagamentos de Rendimentos do Trabalho | Periódico | Até dia 15 do mês subsequente ao pagamento |
-| **S-1260** | Comercialização da Produção Rural Pessoa Física | Periódico | Até dia 15 do mês subsequente |
-| **S-1270** | Contratação de Avulsos Não Portuários | Periódico | Até dia 15 do mês subsequente |
-| **S-1280** | Informações Complementares aos Periódicos | Periódico | Até dia 15 do mês subsequente |
-| **S-1298** | Reabertura dos Eventos Periódicos | Periódico | Quando houver retificação necessária |
-| **S-1299** | Fechamento dos Eventos Periódicos | Periódico | Até dia 15 do mês subsequente |
+## RPPS / Setor Público
 
-### ⚖️ Jurídico & Contencioso
-| Evento | Nome do Evento | Categoria | Prazo Legal (MOS S-1.3) |
-| :--- | :--- | :--- | :--- |
-| **S-1070** | Tabela de Processos Administrativos e Judiciais | Tabelas | Antes dos eventos que utilizem o processo |
-| **S-8200** | Anotação Judicial do Vínculo | Não Periódico | Conforme determinação judicial |
+| Evento | Nome | Prazo |
+| :-- | :-- | :-- |
+| **S-1202** | Remuneração de Servidor vinculado ao Regime Próprio de Previd. Social | Até o dia 15 do mês seguinte ao do período de apuração. |
+| **S-1207** | Benefícios - Entes Públicos | Até o dia 15 do mês seguinte ao do período de apuração. |
+| **S-2400** | Cadastro de Beneficiário - Entes Públicos - Início | Até o dia 15 do mês subsequente ao do início do benefício ou antes do envio de eventos periódicos. |
+| **S-2405** | Cadastro de Beneficiário - Entes Públicos - Alteração | Até o dia 15 do mês subsequente à alteração cadastral. |
+| **S-2410** | Cadastro de Benefício - Entes Públicos - Início | Até o dia 15 do mês subsequente à concessão do benefício. |
+| **S-2416** | Cadastro de Benefício - Entes Públicos - Alteração | Até o dia 15 do mês seguinte ao da alteração no benefício. |
+| **S-2418** | Reativação de Benefício - Entes Públicos | Veja o prazo no Manual de Orientação do eSocial (MOS). |
+| **S-2420** | Cadastro de Benefício - Entes Públicos - Término | Veja o prazo no Manual de Orientação do eSocial (MOS). |
 
-### 🏛️ Setor Público & Regime Próprio (RPPS)
-| Evento | Nome do Evento | Categoria | Prazo Legal (MOS S-1.3) |
-| :--- | :--- | :--- | :--- |
-| **S-1202** | Remuneração de Servidor vinculado ao RPPS | Periódico | Até dia 15 do mês subsequente |
-| **S-1207** | Benefícios - Entes Públicos | Periódico | Até dia 15 do mês subsequente |
-| **S-2400** | Cadastro de Beneficiário - Entes Públicos | Não Periódico | Até dia 15 do mês subsequente |
-| **S-2405** | Alteração de Dados Cadastrais do Beneficiário | Não Periódico | Até dia 15 do mês subsequente |
-| **S-2410** | Cadastro de Benefício - RPPS | Não Periódico | Até dia 15 do mês subsequente |
-| **S-2416** | Alteração do Benefício - RPPS | Não Periódico | Até dia 15 do mês subsequente |
-| **S-2418** | Reativação de Benefício - RPPS | Não Periódico | Até dia 15 do mês subsequente |
-| **S-2420** | Término do Benefício - RPPS | Não Periódico | Até dia 15 do mês subsequente |
+## RH / DP
 
+| Evento | Nome | Prazo |
+| :-- | :-- | :-- |
+| **S-2190** | Registro Preliminar de Trabalhador | Até o final do dia imediatamente anterior ao início da prestação dos serviços. |
+| **S-2200** | Cadastramento Inicial do Vínculo e Admissão/Ingresso de Trabalhador | Até o dia anterior ao início da prestação de serviços ou até o dia 15 do mês subsequente caso tenha havido S-2190 prévio. |
+| **S-2205** | Alteração de Dados Cadastrais do Trabalhador | Até o dia 15 do mês subsequente à ocorrência da alteração. |
+| **S-2206** | Alteração de Contrato de Trabalho/Relação Estatutária | Até o dia 15 do mês subsequente ao da ocorrência da alteração contratual. |
+| **S-2230** | Afastamento Temporário | Até o dia 15 do mês subsequente à ocorrência do afastamento ou término. |
+| **S-2231** | Cessão/Exercício em Outro Órgão | Até o dia 15 do mês subsequente à data da cessão ou do retorno. |
+| **S-2298** | Reintegração/Outros Provimentos | Até o dia 15 do mês seguinte ao do retorno efetivo do trabalhador. |
+| **S-2299** | Desligamento | Até 10 dias seguintes ao do término do contrato ou antes do envio da folha de pagamento do mês. |
+| **S-2300** | Trabalhador Sem Vínculo de Emprego/Estatutário - Início | Até o dia 15 do mês subsequente ao do início da prestação de serviços. |
+| **S-2306** | Trabalhador Sem Vínculo de Emprego/Estatutário - Alteração Contratual | Até o dia 15 do mês subsequente ao da ocorrência da alteração contratual. |
+| **S-2399** | Trabalhador Sem Vínculo de Emprego/Estatutário - Término | Até o dia 15 do mês seguinte ao término das atividades do TSVE. |
+| **S-3000** | Exclusão de Eventos | A qualquer momento em que seja constatada a necessidade de cancelar o evento anterior. |
+
+## Clínica Ocupacional
+
+| Evento | Nome | Prazo |
+| :-- | :-- | :-- |
+| **S-2210** | Comunicação de Acidente de Trabalho | Até o primeiro dia útil seguinte ao da ocorrência e, em caso de morte, de imediato. |
+| **S-2220** | Monitoramento da Saúde do Trabalhador | Até o dia 15 do mês subsequente à emissão do respectivo Atestado de Saúde Ocupacional (ASO). |
+| **S-2221** | Exame Toxicológico do Motorista Profissional Empregado | Veja o prazo no Manual de Orientação do eSocial (MOS). |
+
+## SESMT
+
+| Evento | Nome | Prazo |
+| :-- | :-- | :-- |
+| **S-2240** | Condições Ambientais do Trabalho - Agentes Nocivos | Até o dia 15 do mês subsequente ao início da atividade ou de qualquer alteração nas condições ambientais. |
+
+Ficam de fora os retornos do governo (S-5001 a S-5503), que entram por importação em **Relatórios**, e os dois que só o Judiciário envia (S-8200 e S-8299).

@@ -1,38 +1,13 @@
-# Imagem base leve com glibc para compatibilidade total com SQLite CGO
+# Uso: podman run -p 127.0.0.1:8000:8000 -v validador:/dados -e ESOCIAL_SENHA=... ghcr.io/forg3/validador-esocial
 FROM debian:bookworm-slim
-
-# Instala certificados SSL/TLS da ICP-Brasil e timezone
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates \
-    tzdata \
-    && rm -rf /var/lib/apt/lists/*
-
-WORKDIR /app
-
-# Copia o binário compilado com assets embutidos
-COPY dist/validador-esocial /app/validador-esocial
-
-# Diretório de persistência para o banco de dados SQLite (0700: apenas o usuário da aplicação)
-RUN mkdir -p /app/dados && chmod 700 /app/dados && \
-    useradd --system --uid 10001 --home /app --shell /usr/sbin/nologin esocial && \
-    chown -R 10001:10001 /app
-
-EXPOSE 8000
-
-ENV PORTA=8000
-ENV DADOS_DIR=/app/dados
-
-# Metadados OCI para vinculação automática com o GitHub Packages do repositório
-LABEL org.opencontainers.image.title="Validador eSocial"
-LABEL org.opencontainers.image.description="Aplicativo autônomo para elaboração, validação e transmissão dos 36 eventos do eSocial"
-LABEL org.opencontainers.image.url="https://github.com/forg3/validador-esocial"
-LABEL org.opencontainers.image.source="https://github.com/forg3/validador-esocial"
-LABEL org.opencontainers.image.version="v1.1.1-alpha"
-LABEL org.opencontainers.image.licenses="MIT"
-
-# Executa como usuário sem privilégios (achado B-01)
+ARG TARGETARCH
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates tzdata && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin esocial \
+    && install -d -m 0700 -o 10001 -g 10001 /dados
+COPY dist/${TARGETARCH}/validador-esocial /usr/bin/validador-esocial
+ENV TZ=America/Sao_Paulo
 USER 10001:10001
-
-# A senha local de acesso pode ser definida via -e ESOCIAL_SENHA=... no docker run.
-# O bind em 0.0.0.0 é necessário para publicar a porta; a autenticação local está sempre ativa.
-ENTRYPOINT ["/app/validador-esocial", "-porta", "8000", "-dados", "/app/dados", "-sem-navegador", "-host", "0.0.0.0"]
+VOLUME /dados
+EXPOSE 8000
+# 0.0.0.0 só dentro do container; publique a porta em 127.0.0.1.
+ENTRYPOINT ["/usr/bin/validador-esocial", "-porta", "8000", "-dados", "/dados", "-sem-navegador", "-host", "0.0.0.0"]

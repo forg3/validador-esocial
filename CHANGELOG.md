@@ -4,6 +4,34 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Unreleased]
 
+## [2.0.0-alpha.1]
+
+Programa reescrito em Rust. O banco e a senha da versão 1.x continuam valendo.
+
+### Adicionado
+- Tela para os 40 eventos do empregador, montada do XSD oficial, com as tabelas oficiais completas e busca por código ou nome. Antes, seis tinham gerador.
+- XSD conferido dentro do programa, em qualquer sistema. O `xmllint` deixou de ser necessário; no Windows, sem ele, não havia conferência.
+- Regras das notas técnicas até a 08/2026 e o leiaute do S-8200 que muda em 18/01/2027.
+- Fila, colaboradores e totalizadores com páginas e busca; envio em lote de até 50, separado por empregador e tipo de evento.
+- Corrigir evento recusado e retificar evento aceito pela tela. Importar XML de qualquer um dos 40 eventos.
+- CNPJ com letras. Empregador pessoa física (CPF).
+- Pacotes para Arch, MSI testado, fórmula do Homebrew, Linux a partir da glibc 2.28, container arm64.
+
+### Corrigido
+- O recibo se perdia quando o Id local era diferente do Id do XML (eventos do Canteiro Prime e importados).
+- Governo fora do ar marcava o evento como rejeitado. Agora ele continua assinado, pronto para reenviar.
+- Evento aceito podia ser transmitido de novo.
+- O envio em lote só simulava, mesmo em modo real. O empregador do lote vinha do certificado, o que quebrava o envio por procuração.
+- CAT era completada com dados inventados; o S-2240 usava o CPF do trabalhador como responsável; o ASO perdia o coordenador do PCMSO. O que falta agora é pedido, nunca inventado.
+- CSV com uma coluna derrubava o programa, e CPF repetido contava como gravado.
+- Totalizadores de FGTS com nomes trocados e sinal negativo perdido.
+- Certificado gravado fora da pasta escolhida em `-dados`, e validade inventada quando não dava para ler.
+- Os dados vão para a pasta do usuário. Instalado pelo MSI, o programa tentava gravar em Arquivos de Programas.
+
+### Removido
+- Certificado A3 (token ou cartão), que só existia em compilação à parte e não tinha teste com token real.
+- S-8200 e S-8299 do catálogo: só o Judiciário pode enviá-los.
+
 ## [1.4.0-alpha] - 2026-11-08
 
 ### Corrigido
@@ -51,6 +79,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 - Primeira versão pública.
 
+[2.0.0-alpha.1]: https://github.com/forg3/validador-esocial/compare/v1.4.0-alpha...v2.0.0-alpha.1
 [1.4.0-alpha]: https://github.com/forg3/validador-esocial/compare/v1.3-alpha...v1.4.0-alpha
 [1.3-alpha]: https://github.com/forg3/validador-esocial/releases/tag/v1.3-alpha
 [1.2-alpha]: https://github.com/forg3/validador-esocial/releases/tag/v1.2-alpha

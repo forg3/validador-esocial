@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Autorais do instalador MSI do Validador eSocial (WiX Toolset v4+).
-  Uso: wix build packaging/windows/validador-esocial.wxs -d Version=1.1.0 -o validador-esocial.msi
+  Uso: wix build packaging/windows/validador-esocial.wxs -d Version=2.0.0 -d ExePath=validador-esocial.exe -o validador-esocial.msi
+  Os dados ficam em %LOCALAPPDATA%\validador-esocial; a pasta do programa não é gravável por usuário comum.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="Validador eSocial"
@@ -15,7 +16,7 @@
     <SummaryInformation Description="Validador eSocial — emissão, validação e assinatura de eventos do eSocial (leiaute S-1.3)"
                         Manufacturer="forg3" />
 
-    <MajorUpgrade DowngradeErrorMessage="Uma versão mais recente do Validador eSocial já está instalada." />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="Uma versão mais recente do Validador eSocial já está instalada." />
     <MediaTemplate EmbedCab="yes" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
