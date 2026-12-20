@@ -46,7 +46,7 @@ cargo run --release
 
 O programa escuta só em `127.0.0.1:8000` e abre o navegador. A senha de acesso aparece na janela do programa na primeira vez (ou defina com `-senha` ou `ESOCIAL_SENHA`). Os dados ficam em `%LOCALAPPDATA%\validador-esocial` no Windows, `~/Library/Application Support/validador-esocial` no macOS e `~/.local/share/validador-esocial` no Linux. Veja as opções com `-ajuda`.
 
-**Vem da versão 1.x?** O banco é o mesmo. Abra o programa na pasta onde está a `dados` antiga, ou passe o caminho: `validador-esocial -dados CAMINHO/dados`. Empresas, colaboradores, fila, certificado e senha continuam valendo. Faça antes uma cópia da pasta.
+**Vem da versão 1.x?** O banco é o mesmo. Instalada pelo `.msi`, os dados vêm sozinhos na primeira abertura. Nos outros casos, abra o programa na pasta onde está a `dados` antiga, ou passe o caminho: `validador-esocial -dados CAMINHO/dados`. Empresas, colaboradores, fila, certificado e senha continuam valendo. Faça antes uma cópia da pasta.
 
 ## Uso em 5 passos
 

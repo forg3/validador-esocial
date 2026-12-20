@@ -32,6 +32,29 @@ pub fn privado(caminho: &Path, pasta: bool) {
     let _ = (caminho, pasta);
 }
 
+/// Copia a pasta de dados da versão 1.x. O banco vai por último: se cair no meio, a próxima abertura recomeça.
+pub fn trazer_dados(de: &Path, para: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(para)?;
+    privado(para, true);
+    for f in std::fs::read_dir(de)?.flatten() {
+        let (nome, destino) = (f.file_name(), para.join(f.file_name()));
+        if f.file_type()?.is_dir() {
+            trazer_dados(&f.path(), &destino)?;
+        } else if nome != "esocial.db" && nome != "esocial.db-shm" {
+            std::fs::copy(f.path(), &destino)?;
+            privado(&destino, false);
+        }
+    }
+    let banco = de.join("esocial.db");
+    if banco.is_file() {
+        let novo = para.join("esocial.novo");
+        std::fs::copy(banco, &novo)?;
+        privado(&novo, false);
+        std::fs::rename(novo, para.join("esocial.db"))?;
+    }
+    Ok(())
+}
+
 /// Grava ao lado e troca: queda no meio não deixa o arquivo pela metade.
 pub fn gravar_privado(caminho: &Path, dados: &[u8]) -> Result<(), String> {
     let erro = |e: std::io::Error| format!("não consegui gravar {}: {e}", caminho.display());

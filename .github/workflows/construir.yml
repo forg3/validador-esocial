@@ -140,6 +140,44 @@ jobs:
       - shell: pwsh
         run: ./packaging/windows/experimentar.ps1 (Get-ChildItem saida/*.msi).FullName
 
+  atualizar-windows:
+    needs: windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: windows-amd64, path: saida }
+      - name: Instalar a 1.4, usar e atualizar por cima
+        shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release download v1.4.0-alpha -p '*.msi' -D antigo
+          ./packaging/windows/experimentar.ps1 (Get-ChildItem saida/*.msi).FullName -De (Get-ChildItem antigo/*.msi).FullName
+
+  navegadores:
+    needs: [linux, windows, macos]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { maquina: ubuntu-24.04, pacote: linux-amd64, nomes: 'chromium firefox webkit' }
+          - { maquina: windows-latest, pacote: windows-amd64, nomes: 'msedge chrome firefox' }
+          - { maquina: macos-15, pacote: macos-arm64, nomes: 'webkit chrome' }
+    runs-on: ${{ matrix.maquina }}
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13' }
+      - uses: actions/download-artifact@v5
+        with: { name: '${{ matrix.pacote }}', path: saida }
+      - run: |
+          mkdir p
+          case "$RUNNER_OS" in Windows) 7z x -o./p saida/*.zip > /dev/null;; *) tar -C p -xzf saida/*.tar.gz;; esac
+          pip install -q playwright==1.57.0
+          for n in ${{ matrix.nomes }}; do case $n in chrome|msedge) ;; *) python -m playwright install --with-deps $n > /dev/null;; esac; done
+          python ferramentas/navegadores.py p/validador-esocial ${{ matrix.nomes }}
+
   comparar:
     needs: [linux, windows, macos]
     runs-on: ubuntu-24.04
@@ -159,7 +197,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { arq: arm64, maquina: macos-14 }
           - { arq: arm64, maquina: macos-26 }
     runs-on: ${{ matrix.maquina }}
     steps:
@@ -221,7 +258,7 @@ jobs:
 
   publicar:
     if: github.ref_type == 'tag'
-    needs: [qualidade, instalar-linux, instalar-windows, instalar-macos, comparar, homebrew]
+    needs: [qualidade, instalar-linux, instalar-windows, atualizar-windows, instalar-macos, comparar, navegadores, homebrew]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

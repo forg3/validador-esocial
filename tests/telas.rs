@@ -221,3 +221,18 @@ fn canteiro_corrigido_troca_o_xml() {
     let r = a.post("/canteiro/buscar", &[("a", "b")]);
     assert!(r.corpo.contains("assine de novo") && a.xml("cp-7").contains("</evtCAT>"));
 }
+
+/// O MSI antigo gravava na pasta do programa; a atualização não pode abrir vazia.
+#[test]
+fn dados_da_pasta_antiga_vem_inteiros() {
+    let dir = App::pasta_vazia();
+    let a = App::em(dir.clone(), Some("senha de teste"), &[]);
+    a.configurar(CNPJ, &pfx(&format!("E:{CNPJ}"), 30), SENHA);
+    let id = a.gravar("S-2220", &exemplo("evtMonit", chrono::Local::now().date_naive()));
+    let nova = App::pasta_vazia().join("nova");
+    validador_esocial::trazer_dados(&dir, &nova).unwrap();
+    drop(a);
+    // A pasta antiga já não existe: o certificado tem de vir da cópia, com a mesma senha de acesso.
+    let b = App::em(nova, Some("senha de teste"), &[]);
+    assert!(!b.post(&format!("/fila/{id}/assinar"), A1).corpo.contains("flash-err"));
+}

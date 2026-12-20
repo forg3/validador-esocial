@@ -36,12 +36,23 @@ fn pasta_padrao() -> PathBuf {
     } else {
         var("XDG_DATA_HOME").or_else(|| var("HOME").map(|h| h.join(".local/share")))
     };
-    base.map_or(local, |b| b.join("validador-esocial"))
+    let pasta = base.map_or(local, |b| b.join("validador-esocial"));
+    // O MSI da 1.x gravava na pasta do programa, onde o usuário comum não escreve.
+    for v in ["ProgramFiles(x86)", "ProgramFiles"] {
+        let Some(antiga) = var(v).filter(|_| cfg!(windows)).map(|p| p.join("Validador eSocial").join("dados")) else { continue };
+        if antiga.join("esocial.db").is_file() && !pasta.join("esocial.db").exists() {
+            match validador_esocial::trazer_dados(&antiga, &pasta) {
+                Ok(()) => println!("Dados da versão anterior copiados de {}.", antiga.display()),
+                Err(e) => eprintln!("Não consegui copiar os dados da versão anterior, em {}: {e}", antiga.display()),
+            }
+        }
+    }
+    pasta
 }
 
 fn opcoes() -> Result<Option<Opcoes>, String> {
     let senha = std::env::var("ESOCIAL_SENHA").ok().filter(|s| !s.is_empty());
-    let mut o = Opcoes { porta: 8000, dados: pasta_padrao(), senha, host: "127.0.0.1".into(), navegador: true };
+    let mut o = Opcoes { porta: 8000, dados: PathBuf::new(), senha, host: "127.0.0.1".into(), navegador: true };
     let mut a = std::env::args().skip(1);
     while let Some(x) = a.next() {
         let (nome, junto) = x.split_once('=').map_or((x.as_str(), None), |(n, v)| (n, Some(v.to_string())));
@@ -62,6 +73,9 @@ fn opcoes() -> Result<Option<Opcoes>, String> {
             }
             _ => return Err(format!("opção desconhecida: {x}\n\n{AJUDA}")),
         }
+    }
+    if o.dados.as_os_str().is_empty() {
+        o.dados = pasta_padrao();
     }
     Ok(Some(o))
 }

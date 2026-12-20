@@ -27,7 +27,7 @@ Programa reescrito em Rust. O banco e a senha da versão 1.x continuam valendo.
 - CSV com uma coluna derrubava o programa, e CPF repetido contava como gravado.
 - Totalizadores de FGTS com nomes trocados e sinal negativo perdido.
 - Certificado gravado fora da pasta escolhida em `-dados`, e validade inventada quando não dava para ler.
-- Os dados vão para a pasta do usuário. No MSI, o padrão era a pasta do próprio programa.
+- Os dados vão para a pasta do usuário. No MSI, o padrão era a pasta do próprio programa, e o usuário comum do Windows não conseguia abrir. Ao atualizar, os dados são copiados de lá.
 
 ### Removido
 - Certificado A3 (token ou cartão), que só existia em compilação à parte e não tinha teste com token real.
