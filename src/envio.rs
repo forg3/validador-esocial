@@ -220,6 +220,7 @@ fn pode_enviar(e: &Evento, cfg: &Config) -> Result<Cabecalho, String> {
 }
 
 /// Agrupa por empregador e tipo de evento, porque o eSocial recusa lote misturado, e envia de 50 em 50.
+#[allow(clippy::type_complexity)]
 pub fn transmitir(b: &Banco, cfg: &Config, eventos: &[Evento], cert: impl FnOnce() -> Result<Certificado, String>) -> Balanco {
     let mut r = Balanco::default();
     let mut grupos: BTreeMap<(u8, String, String), Vec<(&Evento, Cabecalho)>> = BTreeMap::new();

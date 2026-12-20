@@ -2,7 +2,6 @@
 #[path = "aceite/ambiente.rs"]
 #[allow(dead_code)]
 mod ambiente;
-#[allow(dead_code)]
 mod apoio;
 use ambiente::{App, Falso, so_erros};
 use apoio::{CNPJ, SENHA, exemplo, pfx};

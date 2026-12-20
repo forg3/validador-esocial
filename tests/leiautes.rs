@@ -1,6 +1,6 @@
 //! Todos os leiautes: a tela, o XML e a volta, contra o XSD oficial.
 use chrono::NaiveDate;
-use validador_esocial::{catalogo, leiaute, xml};
+use validador_esocial::{assinatura, catalogo, certificado, documento, leiaute, xml};
 
 fn dia(s: &str) -> NaiveDate {
     s.parse().unwrap()
@@ -121,4 +121,28 @@ fn tabelas_completas() {
     }
     assert_eq!(tabelas::itens("01").unwrap().itens.len(), 47);
     assert!(tabelas::buscar("27", "audiometria tonal", 9).iter().any(|i| i.0 == "0281"));
+}
+
+/// Segunda opinião: outra ferramenta confere assinatura, resumo e canonização.
+#[test]
+#[ignore = "precisa do xmlsec1 instalado"]
+fn assinatura_confere_no_xmlsec1() {
+    let hoje = chrono::Local::now().date_naive();
+    let cert = certificado::abrir(&apoio::pfx(&format!("E:{}", apoio::CNPJ), 30), apoio::SENHA).unwrap();
+    let dir = std::env::temp_dir().join(format!("xmlsec-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for ev in catalogo::EVENTOS {
+        let l = leiaute::obter(ev.tag, hoje).unwrap();
+        let x = l.montar(&documento::novo_id(apoio::CNPJ).unwrap(), &apoio::exemplo(ev.tag, hoje));
+        let arq = dir.join(format!("{}.xml", ev.codigo));
+        std::fs::write(&arq, assinatura::assinar(&x, &cert).unwrap()).unwrap();
+        // Sem --id-attr: a referência do eSocial é ao documento inteiro (URI vazia).
+        let s = std::process::Command::new("xmlsec1")
+            .args(["--verify", "--insecure", "--enabled-key-data", "x509"])
+            .arg(&arq)
+            .output()
+            .unwrap();
+        assert!(s.status.success(), "{}: {}", ev.codigo, String::from_utf8_lossy(&s.stderr));
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
 }

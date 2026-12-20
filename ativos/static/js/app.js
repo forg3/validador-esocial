@@ -114,7 +114,7 @@
   function pronto() {
     document.querySelectorAll('[data-senha]').forEach(function (c) { if (!c.value) c.value = senha; });
     var f = document.querySelector('#conteudo .flash');
-    if (f) f.scrollIntoView({ block: 'nearest' });
+    if (f) f.scrollIntoView({ block: 'start' });
   }
   document.addEventListener('htmx:afterSettle', pronto);
   document.addEventListener('htmx:responseError', function (e) { aviso(e.detail.xhr.responseText || 'O programa não concluiu o pedido.'); });

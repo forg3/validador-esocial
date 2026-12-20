@@ -1413,3 +1413,26 @@ a.kpi, a.card-evento { color: inherit; text-decoration: none; }
 [aria-busy="true"] { opacity: .55; pointer-events: none; }
 .tabela td.acoes { white-space: normal; }
 .tabela td.acoes .btn { margin: 2px 0; }
+.setor-grid-acoes { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)) !important; }
+.setor-grid-acoes .acao-rapida-btn { white-space: normal; min-width: 0; }
+.grid-2 > .card + .card { margin-top: 0; }
+.grid-2 > * { min-width: 0; }
+.card form > .campo + .campo, .card form > .campo + .btn, .card form > .form-grid + .btn { margin-top: var(--sp-3); }
+.card > h3:first-child { margin-top: 0; }
+.linha-form select { height: 36px; border: 1px solid var(--border); border-radius: var(--radius); padding: 0 var(--sp-3); font: inherit; background: var(--surface); }
+.pagina-login .btn { justify-content: center; }
+[data-evento] .campo { min-width: 0; }
+[data-evento] .campo input, [data-evento] .campo select { width: 100%; min-width: 0; max-width: 100%; }
+[data-evento] .linha-form { margin: 0; }
+[data-evento] .lista-sugestoes { position: absolute; z-index: 20; left: 0; right: 0; background: var(--surface); box-shadow: var(--shadow-md); }
+[hidden] { display: none !important; }
+.flash { scroll-margin-top: calc(var(--header-h) + var(--sp-4)); }
+.toolbar.card { padding: var(--sp-3) var(--sp-4); min-height: 0; margin-bottom: 0; }
+.toolbar.card form { margin: 0; }
+.senha-a1 input { border: 1px solid var(--border); border-radius: var(--radius); padding: 0 var(--sp-2); background: var(--surface); }
+.campo input[type="file"] { max-width: 100%; min-width: 0; }
+@media (max-width: 700px) {
+  .header .breadcrumb { display: none; }
+  [data-evento] .grupo-campos { padding: var(--sp-2); }
+  [data-evento] .form-grid { grid-template-columns: minmax(0, 1fr); }
+}

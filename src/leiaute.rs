@@ -134,6 +134,10 @@ impl<'a> Leitor<'a> {
                 }
                 _ => no.rotulo = d.trim_end_matches('.').into(),
             }
+            if let Some(r) = ["Preencher com o ", "Preencher com a ", "Informar o ", "Informar a "].iter().find_map(|p| no.rotulo.strip_prefix(p)) {
+                let mut c = r.chars();
+                no.rotulo = c.next().map_or(String::new(), |x| x.to_uppercase().chain(c).collect());
+            }
         }
         if let Tipo::Campo(c) = &mut no.tipo {
             c.tabela = tabela_do_campo(&no.nome, &no.ajuda, &no.rotulo);

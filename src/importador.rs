@@ -29,7 +29,7 @@ const COLUNAS: [(&str, &[&str]); 7] = [
 pub fn colaboradores(b: &[u8]) -> Result<(Vec<Colaborador>, Vec<String>), String> {
     let t = texto(b);
     let cab = t.lines().next().unwrap_or_default();
-    let sep = [b';', b',', b'\t'].into_iter().max_by_key(|s| cab.bytes().filter(|c| c == s).count()).unwrap_or(b';');
+    let sep = (*b";,\t").into_iter().max_by_key(|s| cab.bytes().filter(|c| c == s).count()).unwrap_or(b';');
     let mut l = csv::ReaderBuilder::new().delimiter(sep).flexible(true).trim(csv::Trim::All).from_reader(t.as_bytes());
     let cab = l.headers().map_err(|e| format!("planilha ilegível: {e}"))?.clone();
     let chave = |s: &str| simples(s).chars().filter(char::is_ascii_alphanumeric).collect::<String>();
