@@ -88,8 +88,18 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal; rustup default stable
+      # A compilação do OpenSSL leva quase todo o tempo; guardada antes do MSI, vale mesmo se ele falhar.
+      - id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: target
+          key: windows-${{ hashFiles('Cargo.lock', 'src/**', 'ativos/**', 'tests/**') }}
+          restore-keys: windows-
       - run: cargo test --locked --release
       - run: cargo build --locked --release
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with: { path: target, key: '${{ steps.cache.outputs.cache-primary-key }}' }
       - name: Pacotes
         shell: pwsh
         run: |
@@ -100,7 +110,7 @@ jobs:
           python ferramentas/licencas.py | Set-Content -Encoding utf8 dist/LICENCAS-TERCEIROS.txt
           Compress-Archive dist/* "saida/validador-esocial-$v-windows-amd64.zip"
           dotnet tool install --global wix --version 5.*
-          wix build packaging/windows/validador-esocial.wxs -d Version=$(($v -split '-')[0]) -d ExePath=dist/validador-esocial.exe -o "saida/validador-esocial-$v-windows-amd64.msi"
+          wix build packaging/windows/validador-esocial.wxs -arch x64 -d Version=$(($v -split '-')[0]) -d ExePath=dist/validador-esocial.exe -o "saida/validador-esocial-$v-windows-amd64.msi"
           if ($LASTEXITCODE) { exit 1 }
       - name: Instalar o MSI, abrir como instalado e desinstalar
         shell: pwsh
@@ -109,6 +119,7 @@ jobs:
           $p = Start-Process msiexec "/i `"$msi`" /qn /l*v msi.log" -Wait -PassThru
           if ($p.ExitCode) { Get-Content msi.log -Tail 60; exit 1 }
           $exe = "$env:ProgramFiles\Validador eSocial\validador-esocial.exe"
+          if (-not (Test-Path $exe)) { Select-String -Path msi.log -Pattern 'INSTALLFOLDER' | Select-Object -First 5; throw 'o MSI não instalou em Arquivos de Programas' }
           # Sem -dados, para provar que não grava na pasta do programa.
           $app = Start-Process $exe "-sem-navegador -porta 8766" -PassThru -WorkingDirectory (Split-Path $exe)
           foreach ($i in 1..60) { try { $r = Invoke-WebRequest http://localhost:8766/login; break } catch { Start-Sleep -Milliseconds 500 } }

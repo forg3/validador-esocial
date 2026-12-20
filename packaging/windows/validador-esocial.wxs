@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Autorais do instalador MSI do Validador eSocial (WiX Toolset v4+).
-  Uso: wix build packaging/windows/validador-esocial.wxs -d Version=2.0.0 -d ExePath=validador-esocial.exe -o validador-esocial.msi
+  Uso: wix build packaging/windows/validador-esocial.wxs -arch x64 -d Version=2.0.0 -d ExePath=validador-esocial.exe -o validador-esocial.msi
   Os dados ficam em %LOCALAPPDATA%\validador-esocial; a pasta do programa não é gravável por usuário comum.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
