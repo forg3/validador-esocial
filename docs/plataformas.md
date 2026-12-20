@@ -43,8 +43,8 @@ Na versão 2 a conferência pelo XSD está dentro do programa, e os dados ficam 
 
 ## Governo
 
-Em 20/12/2026, com e-CNPJ A1 real, a Produção Restrita aceitou uma admissão (S-2200) e um ASO (S-2220) de trabalhador fictício, os dois com código 201 e recibo. Teste: `tests/restrita.rs`, no Linux.
+Em 20/12/2026, com e-CNPJ A1 real e trabalhadores fictícios, a Produção Restrita aceitou 31 dos 40 tipos de evento, com código 201 e recibo. Detalhe e respostas: [producao-restrita.md](producao-restrita.md). Teste: `tests/restrita.rs`, no Linux.
 
 ## Não testado
 
-Windows 10 e Windows 11 em processador Intel ou AMD, macOS 11 a 14, o aplicativo Safari e a aceitação, pelo governo, dos outros 38 eventos.
+Windows 10 e Windows 11 em processador Intel ou AMD, macOS 11 a 14, o aplicativo Safari e a aceitação, pelo governo, dos 9 eventos próprios de órgão público e de pessoa física.
