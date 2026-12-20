@@ -8,7 +8,7 @@
 *.dylib
 
 # Dados locais e banco SQLite
-/dados/
+dados/
 *.db
 *.db-wal
 *.db-shm
