@@ -34,12 +34,12 @@ fn cpf_ficticio() -> String {
     (0..100).map(|dv| format!("{n:09}{dv:02}")).find(|c| documento::cpf_valido(c)).expect("todo prefixo tem DV")
 }
 
-/// Número no padrão do CNJ, Justiça do Trabalho do Paraná, com o dígito verificador certo.
-fn processo() -> String {
+/// Número no padrão do CNJ com o dígito verificador certo. `orgao` = segmento, tribunal e vara.
+fn processo(orgao: &str) -> String {
     let n = Local::now().timestamp().unsigned_abs() % 10_000_000;
-    let resto = format!("{n:07}20265090001");
+    let resto = format!("{n:07}2026{orgao}");
     let dv = 98 - format!("{resto}00").parse::<u128>().unwrap() % 97;
-    format!("{n:07}{dv:02}20265090001")
+    format!("{n:07}{dv:02}2026{orgao}")
 }
 
 /// Troca todo número comprido (CNPJ, CPF, recibo, matrícula, processo) por `#`: o relatório é público.
@@ -61,7 +61,7 @@ fn sem_numeros(t: &str) -> String {
 }
 
 fn sem_entidades(t: &str) -> String {
-    [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#x27;", "'"), ("&#x2f;", "/"), ("&amp;", "&")]
+    [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&#x2f;", "/"), ("&amp;", "&")]
         .iter()
         .fold(t.to_string(), |t, (a, b)| t.replace(a, b))
 }
@@ -145,6 +145,13 @@ impl Roteiro {
         };
         self.anotar(codigo, oque, situacao, &resposta);
         Some(recibo).filter(|r| r != "--")
+    }
+
+    fn incluir_ou_alterar(&mut self, codigo: &'static str, oque: &str, c: &Campos) {
+        if self.enviar(codigo, &format!("inclusão: {oque}"), c).is_none() {
+            let c = c.iter().map(|(k, v)| (k.replace("/inclusao/", "/alteracao/"), v.clone())).collect();
+            self.enviar(codigo, &format!("alteração: {oque}"), &c);
+        }
     }
 
     /// Exclusão e retificação só existem com o recibo do evento original.
@@ -246,19 +253,20 @@ fn percorrer(r: &mut Roteiro, doc: &str) {
     let mes = ontem.format("%Y-%m").to_string();
     let (dia, ontem, hoje) = (ontem, ontem.to_string(), hoje.to_string());
     let unico = Local::now().timestamp().to_string();
-    let (rubrica, lotacao, nr_proc) = (format!("R{unico}"), format!("L{unico}"), processo());
+    let (rubrica, lotacao, nr_proc) = (format!("R{unico}"), format!("L{unico}"), processo("5090001"));
     let (t1, t2, t3, tsv) = (pessoa("A"), pessoa("B"), pessoa("C"), pessoa("D"));
 
-    // Tabelas. O empregador e a matriz já costumam existir; repetir dá recusa por período conflitante.
+    // Tabelas. Da segunda vez em diante o empregador e a matriz já existem, e o caminho é a alteração.
+    // A desoneração da folha é o que permite o S-1280.
     let mut c = Campos::new();
     com_prefixo(&mut c, "infoEmpregador/inclusao", &[("idePeriodo/iniValid", &mes)]);
-    let cad = [("classTrib", "99"), ("indCoop", "0"), ("indConstr", "0"), ("indDesFolha", "0")];
+    let cad = [("classTrib", "99"), ("indCoop", "0"), ("indConstr", "0"), ("indDesFolha", "1")];
     com_prefixo(&mut c, "infoEmpregador/inclusao/infoCadastro", &cad);
-    r.enviar("S-1000", "inclusão do empregador", &c);
+    r.incluir_ou_alterar("S-1000", "empregador", &c);
     let mut c = Campos::new();
     let est = [("ideEstab/tpInsc", "1"), ("ideEstab/nrInsc", doc), ("ideEstab/iniValid", &mes), ("dadosEstab/cnaePrep", "7119704")];
     com_prefixo(&mut c, "infoEstab/inclusao", &est);
-    r.enviar("S-1005", "inclusão da matriz", &c);
+    r.incluir_ou_alterar("S-1005", "matriz", &c);
     let mut c = Campos::new();
     com_prefixo(&mut c, "infoRubrica/inclusao/ideRubrica", &[("codRubr", &rubrica), ("ideTabRubr", "TESTE"), ("iniValid", &mes)]);
     let dados = [
@@ -288,10 +296,12 @@ fn percorrer(r: &mut Roteiro, doc: &str) {
             break;
         }
     }
+    // Suspensão de tributo só vale com processo da Justiça Federal.
+    let tributario = processo("4047000");
     let mut c = Campos::new();
     let proc = [
         ("ideProcesso/tpProc", "2"),
-        ("ideProcesso/nrProc", nr_proc.as_str()),
+        ("ideProcesso/nrProc", tributario.as_str()),
         ("ideProcesso/iniValid", &mes),
         ("dadosProc/indAutoria", "1"),
         ("dadosProc/indMatProc", "1"),
@@ -450,6 +460,7 @@ fn percorrer(r: &mut Roteiro, doc: &str) {
             ("remuneracao/undSalFixo", "5"),
         ];
         com_prefixo(&mut c, &b, &v);
+        com_prefixo(&mut c, &b, &[("localTrabGeral/tpInsc", "1"), ("localTrabGeral/nrInsc", doc)]);
         c
     };
     let mut c = cadastro(&tsv);
@@ -494,13 +505,15 @@ fn percorrer(r: &mut Roteiro, doc: &str) {
         ("ideEstab/infoVlr/indReperc", "1"),
         ("ideEstab/infoVlr/idePeriodo[1]/perRef", &mes),
         ("ideEstab/infoVlr/idePeriodo[1]/baseCalculo/vrBcCpMensal", "100.00"),
+        ("ideEstab/infoVlr/idePeriodo[1]/baseCalculo/infoAgNocivo/grauExp", "1"),
         ("ideEstab/infoVlr/idePeriodo[1]/infoFGTS/vrBcFGTSProcTrab", "100.00"),
     ];
     com_prefixo(&mut c, "ideTrab/infoContr[1]", &contr);
     r.enviar("S-2500", "processo trabalhista", &c);
     let ide_proc = campos(&[("ideProc/nrProcTrab", &nr_proc), ("ideProc/perApurPgto", &mes)]);
     let mut c = ide_proc.clone();
-    c.insert("ideEvento/indRetif".into(), "1".into());
+    // Sem o número de sequência o governo não aceita a consolidação (S-2555).
+    c.extend(campos(&[("ideEvento/indRetif", "1"), ("ideProc/ideSeqProc", "1")]));
     let trib = [
         ("@cpfTrab", t1.cpf.as_str()),
         ("calcTrib[1]/@perRef", &mes),
@@ -514,12 +527,16 @@ fn percorrer(r: &mut Roteiro, doc: &str) {
     let consolidado = r.enviar("S-2555", "consolidação dos tributos do processo", &ide_proc);
     let (tipo, recibo) = if consolidado.is_some() { ("S-2555", consolidado) } else { ("S-2501", pago) };
     r.com_recibo("S-3500", "exclusão de evento do processo", recibo, |n| {
-        campos(&[
+        let mut c = campos(&[
             ("infoExclusao/tpEvento", tipo),
             ("infoExclusao/nrRecEvt", n),
             ("infoExclusao/ideProcTrab/nrProcTrab", &nr_proc),
             ("infoExclusao/ideProcTrab/perApurPgto", &mes),
-        ])
+        ]);
+        if tipo == "S-2501" {
+            c.insert("infoExclusao/ideProcTrab/ideSeqProc".into(), "1".into());
+        }
+        c
     });
 
     // Folha do mês: remuneração, pagamento, fechamento e reabertura.
@@ -545,26 +562,33 @@ fn percorrer(r: &mut Roteiro, doc: &str) {
         &[("tpInsc", "1"), ("nrInsc", doc), ("codLotacao", &lotacao), ("vrBcCp00", "100.00"), ("vrBcFgts", "100.00"), ("vrDescCP", "7.50")],
     );
     com_prefixo(&mut c, "remunAvNP[1]", &[("vrBcCp15", "0.00"), ("vrBcCp20", "0.00"), ("vrBcCp25", "0.00"), ("vrBcCp13", "0.00")]);
-    let avulsos = r.enviar("S-1270", "avulsos não portuários", &c).is_some();
+    let avulsos = r.enviar("S-1270", "avulsos não portuários", &c);
     let mut c = campos(&periodo);
-    if simples {
-        com_prefixo(&mut c, "infoAtivConcom", &[("fatorMes", "0.50"), ("fator13", "0.50")]);
-    } else {
-        com_prefixo(&mut c, "infoSubstPatr", &[("indSubstPatr", "1"), ("percRedContrib", "0.00")]);
-    }
-    let complementar = r.enviar("S-1280", "informações complementares", &c).is_some();
+    com_prefixo(&mut c, "infoSubstPatr", &[("indSubstPatr", "1"), ("percRedContrib", "0.00")]);
+    let complementar = r.enviar("S-1280", "informações complementares", &c);
     let sn = |b: bool| if b { "S" } else { "N" };
     let mut c = campos(&periodo[1..]);
     let fech = [
         ("evtRemun", sn(remunerado)),
         ("evtPgtos", sn(pago)),
         ("evtComProd", "N"),
-        ("evtContratAvNP", sn(avulsos)),
-        ("evtInfoComplPer", sn(complementar)),
+        // O mês só aceita um S-1270: se este foi recusado, o de uma rodada anterior continua lá.
+        ("evtContratAvNP", "S"),
+        ("evtInfoComplPer", sn(complementar.is_some())),
     ];
     com_prefixo(&mut c, "infoFech", &fech);
     r.enviar("S-1299", "fechamento da folha", &c);
     r.enviar("S-1298", "reabertura da folha", &campos(&periodo[1..]));
+    // Só cabe um por mês; a exclusão deixa o roteiro repetível.
+    let x = "infoExclusao";
+    r.com_recibo("S-3000", "exclusão do S-1270", avulsos, |n| {
+        campos(&[(&format!("{x}/tpEvento"), "S-1270"), (&format!("{x}/nrRecEvt"), n), (&format!("{x}/ideFolhaPagto/perApur"), &mes)])
+    });
+    r.com_recibo("S-3000", "exclusão do S-1280", complementar, |n| {
+        let mut c = campos(&[(&format!("{x}/tpEvento"), "S-1280"), (&format!("{x}/nrRecEvt"), n)]);
+        com_prefixo(&mut c, &format!("{x}/ideFolhaPagto"), &[("indApuracao", "1"), ("perApur", &mes)]);
+        c
+    });
 
     // Próprios de outro tipo de declarante: o mínimo do leiaute, para o governo processar e responder.
     let alheios = [
@@ -592,6 +616,21 @@ fn percorrer(r: &mut Roteiro, doc: &str) {
                 "nrInsc" if !k.starts_with("ideEmpregador") => *v = doc.into(),
                 _ => {}
             }
+        }
+        let verba = [("codRubr", rubrica.as_str()), ("ideTabRubr", "TESTE"), ("vrRubr", "100.00"), ("indApurIR", "0")];
+        let est = "dmDev[1]/infoPerApur/ideEstab[1]";
+        match codigo {
+            "S-1202" => {
+                com_prefixo(&mut c, est, &[("tpInsc", "1"), ("nrInsc", doc), ("remunPerApur[1]/matricula", &t1.matricula)]);
+                com_prefixo(&mut c, &format!("{est}/remunPerApur[1]/itensRemun[1]"), &verba);
+            }
+            "S-1207" => {
+                com_prefixo(&mut c, est, &[("tpInsc", "1"), ("nrInsc", doc)]);
+                com_prefixo(&mut c, &format!("{est}/itensRemun[1]"), &verba);
+            }
+            "S-2400" => com_prefixo(&mut c, "beneficiario", &[("sexo", "M"), ("incFisMen", "N")]),
+            "S-2416" => com_prefixo(&mut c, "infoBenAlteracao/dadosBeneficio", &[("indSuspensao", "N")]),
+            _ => {}
         }
         r.enviar(codigo, oque, &c);
     }
@@ -634,7 +673,7 @@ fn roteiro_continua_quando_o_governo_recusa() {
             let p = "<dadosRecepcaoLote><protocoloEnvio>1.2.202612.0000000000000000001</protocoloEnvio></dadosRecepcaoLote>";
             return (200, format!("<e><retornoEnvioLoteEventos>{status}{p}</retornoEnvioLoteEventos></e>"));
         }
-        let o = "<ocorrencias><ocorrencia><codigo>1</codigo><descricao>CPF 11144477735 &quot;inválido&quot;</descricao></ocorrencia></ocorrencias>";
+        let o = "<ocorrencias><ocorrencia><codigo>1</codigo><descricao>CPF 11144477735 &apos;inválido&apos;</descricao></ocorrencia></ocorrencias>";
         let p = format!("<processamento><cdResposta>401</cdResposta><descResposta>Erro</descResposta>{o}</processamento>");
         (200, format!("<e><r>{status}<retornoEventos><evento Id=\"{}\">{p}</evento></retornoEventos></r></e>", *id))
     });
@@ -645,7 +684,7 @@ fn roteiro_continua_quando_o_governo_recusa() {
         match p.situacao {
             "não enviado" => assert!(matches!(p.codigo, "S-2220" | "S-3000" | "S-3500"), "{}", p.codigo),
             "recusado pelo programa" => assert_eq!(p.codigo, "S-1260"),
-            s => assert_eq!((s, p.resposta.as_str()), ("recusado pelo governo", "Erro (código 401): 1 CPF # \"inválido\""), "{}", p.codigo),
+            s => assert_eq!((s, p.resposta.as_str()), ("recusado pelo governo", "Erro (código 401): 1 CPF # 'inválido'"), "{}", p.codigo),
         }
     }
     assert!(r.passos.iter().any(|p| p.oque.contains("Simples com atividade")));
