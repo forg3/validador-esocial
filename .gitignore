@@ -34,3 +34,4 @@
 
 # Configuracao local de ferramentas de IA (nunca versionar)
 /.opencode/
+/target/

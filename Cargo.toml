@@ -1,0 +1,45 @@
+[package]
+name = "validador-esocial"
+version = "2.0.0-alpha.1"
+edition = "2024"
+rust-version = "1.90"
+description = "Gera, valida, assina e transmite os eventos do eSocial no seu computador"
+license = "MIT"
+repository = "https://github.com/forg3/validador-esocial"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "multipart", "tokio"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+csv = "1"
+include_dir = "0.7"
+minijinja = { version = "3", features = ["json", "loop_controls"] }
+openssl = { version = "0.10.83", features = ["vendored"] }
+# Só para ligar o provedor "legacy": há A1 exportado em RC2-40/3DES.
+openssl-src = { version = "400.1", features = ["legacy"] }
+roxmltree = "0.21"
+rusqlite = { version = "0.44", features = ["bundled"] }
+rustls-native-certs = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "signal", "macros"] }
+
+[build-dependencies]
+cc = "1"
+
+[dev-dependencies]
+openssl-sys = "0.9"
+foreign-types-shared = "0.1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+panic = "unwind"
+
+[lints.clippy]
+all = "warn"
+
+[[test]]
+name = "aceite"
+path = "tests/aceite/main.rs"
