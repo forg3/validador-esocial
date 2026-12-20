@@ -18,6 +18,11 @@ function Abrir($porta, $extra) {
 
 $p = Start-Process msiexec "/i `"$Msi`" /qn /l*v msi.log" -Wait -PassThru
 if ($p.ExitCode) { Get-Content msi.log -Tail 60; throw "msiexec saiu com $($p.ExitCode)" }
+if ($Antigo -and -not (Test-Path $exe)) {
+  # O MSI da 1.4 é de 32 bits.
+  $pasta = "${env:ProgramFiles(x86)}\Validador eSocial"
+  $exe = "$pasta\validador-esocial.exe"
+}
 if (-not (Test-Path $exe)) { throw 'o MSI não instalou em Arquivos de Programas' }
 
 # Conta sem privilégio, como a de quem só usa o computador. Primeiro ela: o administrador criaria a pasta.
@@ -29,7 +34,7 @@ $comum = Abrir 8767 @{ Credential = $cred; LoadUserProfile = $true; UseNewEnviro
 $dados = Get-ChildItem "$env:SystemDrive\Users\usuariocomum*\AppData\Local\validador-esocial\esocial.db" -ErrorAction SilentlyContinue
 $adm = Abrir 8766 @{}
 $naPasta = Test-Path "$pasta\dados"
-"abre para usuário comum: $comum`nabre para administrador: $adm`ngravou na pasta do programa: $naPasta" | Tee-Object msi-resultado.txt
+"instalou em: $pasta`nabre para usuário comum: $comum`nabre para administrador: $adm`ngravou na pasta do programa: $naPasta" | Tee-Object msi-resultado.txt
 
 $p = Start-Process msiexec "/x `"$Msi`" /qn" -Wait -PassThru
 if ($Antigo) { exit 0 }

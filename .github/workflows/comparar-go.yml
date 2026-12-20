@@ -40,7 +40,10 @@ jobs:
             t.Logf("SONDA xmllint=%v erro=%v", XmllintDisponivel(), ValidarXSD([]byte(x), "S-2220"))
           }
           G
-          go test -count=1 -run TestSonda -v ./internal/esocial | grep -A2 SONDA || true
+          go test -count=1 -c -o sonda.exe ./internal/esocial
+          echo "com o que a máquina tem:"; ./sonda.exe -test.run TestSonda -test.v | grep SONDA
+          echo "sem xmllint:"; PATH=/nada ./sonda.exe -test.run TestSonda -test.v > s.txt 2>&1 || true
+          grep SONDA s.txt
   msi:
     runs-on: windows-latest
     steps:
