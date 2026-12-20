@@ -79,7 +79,7 @@ Sem a integração, o programa funciona do mesmo jeito. Endereço sem https só 
 
 ## Limitações conhecidas
 
-- Fase **alpha**. A versão 2 foi reescrita. A versão 1.3 teve S-1000, S-1005, S-2200 e S-2220 aceitos com recibo na Produção Restrita (28/09/2026); a versão 2 ainda não repetiu esse envio com certificado real. O que já foi provado nela: os 40 eventos passam nos XSD oficiais, a assinatura é aceita pelo xmlsec1 e a conexão segura com a Produção Restrita se completa.
+- Fase **alpha**. A versão 2 foi reescrita. A versão 1.3 teve S-1000, S-1005, S-2200 e S-2220 aceitos com recibo na Produção Restrita (28/09/2026); na versão 2, 31 dos 40 eventos foram aceitos com recibo na Produção Restrita (20/12/2026); os outros 9 são próprios de órgão público ou de pessoa física e ainda não têm aceite. O que mais foi provado nela: os 40 eventos passam nos XSD oficiais, a assinatura é aceita pelo xmlsec1 e a conexão segura com a Produção Restrita se completa.
 - A conferência local cobre o XSD e as regras do leiaute que dão para verificar sem o governo. Regras que dependem do que já foi enviado só o eSocial responde.
 - Eventos de SST exigem o trabalhador já cadastrado no eSocial (S-2200).
 - Só certificado **A1**. O A3 (token ou cartão), que existia em compilação à parte, saiu.
@@ -88,7 +88,7 @@ Sem a integração, o programa funciona do mesmo jeito. Endereço sem https só 
 - S-8200 e S-8299 não aparecem: só o Judiciário pode enviá-los.
 - Não use comprovantes do modo simulado para cumprir obrigação acessória.
 
-Velocidade e memória: [docs/desempenho.md](docs/desempenho.md). Resultado em cada sistema: [docs/plataformas.md](docs/plataformas.md).
+Velocidade e memória: [docs/desempenho.md](docs/desempenho.md). Resultado em cada sistema: [docs/plataformas.md](docs/plataformas.md). Testes no ambiente do governo: [docs/producao-restrita.md](docs/producao-restrita.md).
 
 ## Contribuir
 
