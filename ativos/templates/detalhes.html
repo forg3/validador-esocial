@@ -12,6 +12,16 @@
       </dl>
       <h4>Resposta</h4>
       <div class="log-box">{{ ev.mensagem or "Nenhuma resposta ainda." }}</div>
+      {% if ev.status == "transmitido" or (ev.status == "assinado" and ev.mensagem) %}
+      <details class="regra"><summary>A resposta do governo não chegou? Resolver com o que está no portal do eSocial</summary>
+        <form class="linha-form" method="post" hx-post="/fila/{{ ev.id }}/recibo-digitado" hx-target="body">
+          <label for="recibo">O evento está no portal. Número do recibo:</label>
+          <input id="recibo" name="recibo" placeholder="1.1.0000000000000000000" required maxlength="23">
+          <button class="btn btn-outline btn-sm">Gravar recibo</button>
+        </form>
+        {% if ev.status == "transmitido" %}<p>O evento não está no portal: <button type="button" class="btn btn-outline btn-sm" hx-post="/fila/{{ ev.id }}/liberar" hx-target="body" hx-confirm="Liberar para enviar de novo? Se o governo já recebeu este evento, ele pode ficar duplicado ou ser recusado.">Liberar para novo envio</button></p>{% endif %}
+      </details>
+      {% endif %}
       <h4>XML {{ "assinado" if assinado else "sem assinatura" }}</h4>
       <textarea class="xml-viewer" readonly rows="14" aria-label="XML do evento">{{ xml }}</textarea>
     </div>

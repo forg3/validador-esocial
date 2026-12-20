@@ -73,7 +73,7 @@ Sem a integração, o programa funciona do mesmo jeito. Endereço sem https só 
 
 - O certificado e a senha dele nunca saem do computador; a senha é pedida a cada assinatura e não é gravada.
 - Sem telemetria: as únicas conexões de saída são ao webservice do eSocial (modo Real) e ao Canteiro Prime, se você configurar.
-- Banco SQLite local com `secure_delete` ligado, arquivos com permissão `0600` em Linux e macOS. O banco não é cifrado: proteja o computador com senha e disco cifrado. Após a entrega do recibo, o XML da CAT é apagado da fila local, por ser dado de saúde.
+- Banco SQLite local com `secure_delete` ligado, arquivos com permissão `0600` em Linux e macOS. O banco não é cifrado: proteja o computador com senha e disco cifrado. Evento vindo do Canteiro Prime sai deste computador depois que o recibo é devolvido, por ser dado de saúde; os demais ficam na fila até você excluir.
 - Acesso por senha, sessão `HttpOnly` e `SameSite=Strict`, anti-CSRF, validação de `Host`, limites de upload e limite de tentativas de login.
 - Relatórios: [pente fino e pentest](docs/security-audit/pente-fino-2026-09-26.md) e [auditoria de segurança](docs/security-audit/relatorio-auditoria-seguranca.pdf). Para reportar falhas, veja [SECURITY.md](SECURITY.md).
 

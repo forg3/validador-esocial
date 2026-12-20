@@ -11,8 +11,9 @@ Programa reescrito em Rust. O banco e a senha da versão 1.x continuam valendo.
 ### Adicionado
 - Tela para os 40 eventos do empregador, montada do XSD oficial, com as tabelas oficiais completas e busca por código ou nome. Antes, seis tinham gerador.
 - XSD conferido dentro do programa, em qualquer sistema. O `xmllint` deixou de ser necessário; no Windows, sem ele, não havia conferência.
-- Regras das notas técnicas até a 08/2026 e o leiaute do S-8200 que muda em 18/01/2027.
-- Fila, colaboradores e totalizadores com páginas e busca; envio em lote de até 50, separado por empregador e tipo de evento.
+- Regras das notas técnicas até a 08/2026.
+- Fila, colaboradores e totalizadores com páginas e busca; envio em lote de até 50, separado por empregador e grupo (tabelas, não periódicos e periódicos).
+- Saída para quando a resposta do governo se perde: digitar o recibo visto no portal ou liberar para novo envio.
 - Corrigir evento recusado e retificar evento aceito pela tela. Importar XML de qualquer um dos 40 eventos.
 - CNPJ com letras. Empregador pessoa física (CPF).
 - Pacotes para Arch, MSI testado, fórmula do Homebrew, Linux a partir da glibc 2.28, container arm64.
@@ -26,7 +27,7 @@ Programa reescrito em Rust. O banco e a senha da versão 1.x continuam valendo.
 - CSV com uma coluna derrubava o programa, e CPF repetido contava como gravado.
 - Totalizadores de FGTS com nomes trocados e sinal negativo perdido.
 - Certificado gravado fora da pasta escolhida em `-dados`, e validade inventada quando não dava para ler.
-- Os dados vão para a pasta do usuário. Instalado pelo MSI, o programa tentava gravar em Arquivos de Programas.
+- Os dados vão para a pasta do usuário. No MSI, o padrão era a pasta do próprio programa.
 
 ### Removido
 - Certificado A3 (token ou cartão), que só existia em compilação à parte e não tinha teste com token real.

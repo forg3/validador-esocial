@@ -432,12 +432,12 @@ impl Banco {
     }
 
     /// Troca o conteúdo e volta para "pronto". Evento já entregue ao governo não muda.
-    pub fn corrigir_evento(&self, id: &str, ambiente: i64, cpf: &str, xml: &str) -> Res<bool> {
+    pub fn corrigir_evento(&self, id: &str, tipo: &str, ambiente: i64, cpf: &str, xml: &str) -> Res<bool> {
         let n = self.c().execute(
             "UPDATE evento SET xml_gerado = ?2, xml_assinado = '', status = 'pronto', protocolo = '', recibo = '', mensagem_retorno = '',
                 ambiente = ?3, colaborador_id = (SELECT id FROM colaborador WHERE cpf = ?4), atualizado_em = ?5
-             WHERE id = ?1 AND status NOT IN ('transmitido', 'aceito')",
-            params![id, xml, ambiente, cpf, agora()],
+             WHERE id = ?1 AND tipo = ?6 AND status NOT IN ('transmitido', 'aceito')",
+            params![id, xml, ambiente, cpf, agora(), tipo],
         )?;
         Ok(n > 0)
     }
@@ -461,16 +461,29 @@ impl Banco {
         Ok(n > 0)
     }
 
-    pub fn gravar_protocolo(&self, ids: &[&str], protocolo: &str, mensagem: &str) -> Res<()> {
+    /// Quantos eventos ficaram com o protocolo.
+    pub fn gravar_protocolo(&self, ids: &[&str], protocolo: &str, mensagem: &str) -> Res<usize> {
         let mut g = self.c();
         let t = g.transaction()?;
+        let mut n = 0;
         for id in ids {
-            t.execute(
+            n += t.execute(
                 "UPDATE evento SET status = 'transmitido', protocolo = ?2, mensagem_retorno = ?3, atualizado_em = ?4 WHERE id = ?1",
                 params![id, protocolo, mensagem, agora()],
             )?;
         }
-        t.commit()
+        t.commit()?;
+        Ok(n)
+    }
+
+    /// Recibo que a pessoa viu no portal do eSocial, quando a resposta não chegou aqui.
+    pub fn gravar_recibo(&self, id: &str, recibo: &str) -> Res<bool> {
+        let n = self.c().execute(
+            "UPDATE evento SET status = 'aceito', recibo = ?2, mensagem_retorno = 'Recibo digitado a partir do portal do eSocial.',
+                atualizado_em = ?3 WHERE id = ?1 AND status IN ('transmitido', 'assinado') AND xml_assinado <> ''",
+            params![id, recibo, agora()],
+        )?;
+        Ok(n > 0)
     }
 
     pub fn gravar_resultado(&self, id: &str, aceito: bool, recibo: &str, mensagem: &str) -> Res<()> {

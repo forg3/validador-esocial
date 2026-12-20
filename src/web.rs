@@ -382,6 +382,7 @@ fn rotear(e: &Estado, q: &Req) -> Saida {
         ("GET", ["fila", id, modo @ ("editar" | "retificar")]) => evento_editar(e, q, id, modo),
         ("POST", ["fila", id, acao]) => um(e, q, id, acao),
         ("DELETE", ["fila", id]) => {
+            let Some(_vez) = livre(e) else { return voltar(e, q, errado(OCUPADO)) };
             let ok = bd(e.banco.excluir_evento(id))?;
             let a = if ok { certo("Evento excluído da fila.") } else { errado("Evento transmitido só sai depois do recibo: consulte-o antes.") };
             voltar(e, q, a)
@@ -609,6 +610,8 @@ fn salvar_colaborador(e: &Estado, q: &Req) -> Saida {
     };
     let a = if c.nome.is_empty() || !documento::cpf_valido(&c.cpf) {
         errado("Colaborador não gravado: informe o nome e um CPF válido.")
+    } else if q.form.iter().any(|x| x.1.chars().count() > importador::MAX_TEXTO) {
+        errado(format!("Colaborador não gravado: há campo com mais de {} letras.", importador::MAX_TEXTO))
     } else {
         bd(e.banco.salvar_colaboradores(std::slice::from_ref(&c)))?;
         certo(format!("{} gravado.", c.nome))
@@ -684,6 +687,11 @@ fn evento_gravar(e: &Estado, q: &Req, codigo: &str) -> Saida {
     let Some(ev) = catalogo::por_codigo(codigo) else { return Ok(Resp::texto(404, "")) };
     let mut c: Campos = q.form.iter().filter(|(k, _)| k != "csrf_token" && !k.starts_with('_')).cloned().collect();
     let id = Some(q.f("_id")).filter(|i| !i.is_empty());
+    let vez = livre(e);
+    if id.is_some() && vez.is_none() {
+        let erros = vec![Problema::from(OCUPADO.to_string())];
+        return formulario(e, Formulario { ev, campos: &c, id: id.unwrap_or_default(), erros });
+    }
     match envio::gravar(&e.banco, ev, &mut c, id) {
         Ok(i) => {
             let a = certo(format!("{} conferido no XSD oficial e gravado na fila ({i}).", ev.codigo));
@@ -724,9 +732,11 @@ fn evento_editar(e: &Estado, q: &Req, id: &str, modo: &str) -> Saida {
 fn importar_xml(e: &Estado, q: &Req) -> Saida {
     let (mut n, mut erros) = (0, vec![]);
     for (_, nome, b) in q.arquivos.iter().filter(|a| a.0 == "arquivo_xml" && !a.2.is_empty()) {
-        match envio::importar(&e.banco, &importador::texto(b)) {
-            Ok(_) => n += 1,
-            Err(p) => erros.push(format!("{nome}: {}", envio::textos(&p))),
+        for r in envio::importar(&e.banco, &importador::texto(b)) {
+            match r {
+                Ok(_) => n += 1,
+                Err(p) => erros.push(format!("{nome}: {}", envio::textos(&p))),
+            }
         }
     }
     let a = Aviso {
@@ -829,7 +839,47 @@ fn agir(e: &Estado, q: &Req, acao: &str, lista: &[Evento]) -> Result<Aviso, Stri
     Ok(balanco(b, oque))
 }
 
+const OCUPADO: &str = "Há um envio em andamento. Nada foi alterado: espere terminar e tente de novo.";
+
+/// Excluir ou corrigir no meio de um envio perderia o recibo do que o governo já recebeu.
+fn livre(e: &Estado) -> Option<std::sync::MutexGuard<'_, ()>> {
+    match e.envio.try_lock() {
+        Ok(g) => Some(g),
+        Err(std::sync::TryLockError::Poisoned(g)) => Some(g.into_inner()),
+        Err(std::sync::TryLockError::WouldBlock) => None,
+    }
+}
+
+/// Saída para quando a resposta do governo não chegou: a pessoa confere no portal e diz o que viu.
+fn resolver(e: &Estado, q: &Req, id: &str, acao: &str) -> Saida {
+    let Some(_vez) = livre(e) else { return voltar(e, q, errado(OCUPADO)) };
+    let a = if acao == "liberar" {
+        let p = bd(e.banco.evento(id))?.map_or(String::new(), |x| x.protocolo);
+        let m = format!("Liberado para novo envio. O protocolo anterior era {p}.");
+        match bd(e.banco.mudar(id, &["transmitido"], "assinado", &m))? {
+            true => certo("Evento liberado para novo envio."),
+            false => errado("Só evento aguardando recibo pode ser liberado."),
+        }
+    } else {
+        let r = q.f("recibo");
+        let mut partes = r.split('.');
+        let num = |p: Option<&str>, n: usize| p.is_some_and(|p| p.len() == n && p.bytes().all(|b| b.is_ascii_digit()));
+        let ok = partes.next() == Some("1") && num(partes.next(), 1) && num(partes.next(), 19) && partes.next().is_none();
+        if !ok {
+            errado("Recibo inválido. Ele tem a forma 1.N.0000000000000000000, com 19 algarismos no fim.")
+        } else if bd(e.banco.gravar_recibo(id, r))? {
+            certo("Recibo gravado: evento aceito.")
+        } else {
+            errado("Só evento assinado ou aguardando recibo recebe recibo digitado.")
+        }
+    };
+    voltar(e, q, a)
+}
+
 fn um(e: &Estado, q: &Req, id: &str, acao: &str) -> Saida {
+    if matches!(acao, "liberar" | "recibo-digitado") {
+        return resolver(e, q, id, acao);
+    }
     if !matches!(acao, "validar" | "simular" | "assinar" | "transmitir" | "recibo") {
         return Ok(Resp::texto(404, "Página não encontrada."));
     }
@@ -897,9 +947,10 @@ fn exportar(e: &Estado, q: &Req) -> Saida {
     l(["periodo", "evento", "cpf", "matricula", "recibo", "campo", "valor"])?;
     for r in bd(e.banco.retornos(q.q("periodo")))? {
         // Planilha executaria como fórmula um texto que começa assim.
-        let mat = if r.matricula.starts_with(['=', '+', '-', '@']) { format!("'{}", r.matricula) } else { r.matricula.clone() };
+        let seguro = |s: &str| if s.starts_with(['=', '+', '-', '@', '\t', '\r']) { format!("'{s}") } else { s.to_string() };
+        let (per, cpf, mat, rec) = (seguro(&r.per_apur), seguro(&r.cpf), seguro(&r.matricula), seguro(&r.recibo));
         for (campo, v) in &r.valores {
-            l([&r.per_apur, importador::nome_totalizador(&r.tipo), &r.cpf, &mat, &r.recibo, campo, &banco::decimal(*v).replace('.', ",")])?;
+            l([&per, importador::nome_totalizador(&r.tipo), &cpf, &mat, &rec, campo, &banco::decimal(*v).replace('.', ",")])?;
         }
     }
     let b = w.into_inner().map_err(|e| e.to_string())?;
@@ -931,8 +982,9 @@ fn canteiro_buscar(e: &Estado) -> Saida {
         Ok(p) => p,
         Err(m) => return canteiro_tela(e, Some(errado(m))),
     };
+    let Some(_vez) = livre(e) else { return canteiro_tela(e, Some(errado(OCUPADO))) };
     let cfg = bd(e.banco.config())?;
-    let (mut novos, mut tinha, mut outro, mut ruins) = (0, 0, 0, 0);
+    let (mut novos, mut mudou, mut tinha, mut outro, mut ruins) = (0, 0, 0, 0, 0);
     for p in &pend {
         let id_ok = !p.id.is_empty() && p.id.len() <= 80 && p.id.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b));
         let Some(ev) = catalogo::por_codigo(&p.tipo).filter(|_| id_ok && !p.xml.trim().is_empty()) else {
@@ -946,9 +998,18 @@ fn canteiro_buscar(e: &Estado) -> Saida {
         let id = format!("{}{}", canteiro::PREFIXO, p.id);
         let campos = envio::leiaute_de(ev)?.ler(&p.xml).unwrap_or_default();
         let cpf = campos.get("ideVinculo/cpfTrab").map_or("", String::as_str);
-        if bd(e.banco.inserir_evento(&id, ev.codigo, p.ambiente(), cpf, &p.xml))? { novos += 1 } else { tinha += 1 }
+        if bd(e.banco.inserir_evento(&id, ev.codigo, p.ambiente(), cpf, &p.xml))? {
+            novos += 1;
+            continue;
+        }
+        // Corrigido lá e ainda não enviado daqui: vale o novo. Com protocolo, o resultado precisa voltar antes.
+        let velho = bd(e.banco.evento(&id))?.is_some_and(|x| x.protocolo.is_empty() && x.xml_gerado != p.xml);
+        if velho && bd(e.banco.corrigir_evento(&id, ev.codigo, p.ambiente(), cpf, &p.xml))? { mudou += 1 } else { tinha += 1 }
     }
     let mut t = format!("{novos} evento(s) novo(s); {tinha} já estava(m) aqui.");
+    if mudou > 0 {
+        t += &format!(" {mudou} veio(vieram) corrigido(s) do Canteiro: assine de novo.");
+    }
     if outro > 0 {
         t += &format!(" {outro} de outro ambiente do eSocial: troque em Empresa e Certificado.");
     }
@@ -962,6 +1023,7 @@ fn canteiro_resultado(e: &Estado, id: &str) -> Saida {
     let (Some(x), Some(la)) = (bd(e.banco.evento(id))?, id.strip_prefix(canteiro::PREFIXO)) else {
         return canteiro_tela(e, Some(errado("Evento não encontrado.")));
     };
+    let Some(_vez) = livre(e) else { return canteiro_tela(e, Some(errado(OCUPADO))) };
     let final_ = matches!(x.status.as_str(), "aceito" | "rejeitado");
     if x.protocolo.is_empty() || !(final_ || x.status == "transmitido") {
         let m = if x.status == "rejeitado" { format!("Reprovado na conferência, sem envio: {} Corrija no Canteiro e busque de novo.", x.mensagem) } else { "Este evento ainda não foi transmitido ao eSocial.".into() };

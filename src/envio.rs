@@ -80,7 +80,7 @@ pub fn gravar(b: &Banco, ev: &catalogo::Evento, campos: &mut Campos, id: Option<
     }
     let cpf = cpf_do_trabalhador(l, campos);
     let ok = match id {
-        Some(i) => b.corrigir_evento(i, cfg.ambiente, &cpf, &x),
+        Some(i) => b.corrigir_evento(i, ev.codigo, cfg.ambiente, &cpf, &x),
         None => b.inserir_evento(&novo, ev.codigo, cfg.ambiente, &cpf, &x),
     };
     match ok {
@@ -95,15 +95,31 @@ fn cpf_do_trabalhador(l: &Leiaute, campos: &Campos) -> String {
     ["cpfTrab", "cpfBenef"].iter().find_map(|n| p.iter().find(|x| x.0.nome == *n)).map_or(String::new(), |x| x.2.into())
 }
 
-/// Lê um XML de fora e grava como evento novo da empresa em uso. A assinatura que ele trouxer é descartada.
-pub fn importar(b: &Banco, texto: &str) -> Result<String, Vec<Problema>> {
-    let um = |e: String| vec![Problema::from(e)];
+/// Cada evento do arquivo (um lote tem vários) vira um evento novo da empresa em uso.
+pub fn importar(b: &Banco, texto: &str) -> Vec<Result<String, Vec<Problema>>> {
+    let um = |e: String| vec![Err(vec![Problema::from(e)])];
     let t = texto.trim_start_matches('\u{feff}').trim();
+    let d = match Document::parse(t) {
+        Ok(d) => d,
+        Err(e) => return um(format!("XML malformado: {e}")),
+    };
+    let achados: Vec<_> = d.descendants().filter(|n| catalogo::por_tag(n.tag_name().name()).is_some()).collect();
+    match achados.as_slice() {
+        [] => um("o arquivo não é um evento do eSocial enviado pelo empregador".into()),
+        [_] => vec![importar_um(b, t)],
+        // Cada um está no seu próprio <eSocial>, que traz o namespace.
+        v => v.iter().map(|n| importar_um(b, &t[n.parent_element().unwrap_or(*n).range()])).collect(),
+    }
+}
+
+/// A assinatura que o XML trouxer é descartada.
+fn importar_um(b: &Banco, t: &str) -> Result<String, Vec<Problema>> {
+    let um = |e: String| vec![Problema::from(e)];
     let (ev, declarante) = {
         let d = Document::parse(t).map_err(|e| um(format!("XML malformado: {e}")))?;
         let mut tags = d.descendants().filter(roxmltree::Node::is_element);
         let Some((n, ev)) = tags.find_map(|n| Some((n, catalogo::por_tag(n.tag_name().name())?))) else {
-            return Err(um("o arquivo não é um evento do eSocial enviado pelo empregador".into()));
+            return Err(um("evento não reconhecido".into()));
         };
         let emp = n.children().find(|c| c.tag_name().name() == "ideEmpregador");
         let nr = emp.and_then(|e| e.children().find(|c| c.tag_name().name() == "nrInsc")).and_then(|n| n.text());
@@ -256,16 +272,20 @@ pub fn transmitir(b: &Banco, cfg: &Config, eventos: &[Evento], cert: impl FnOnce
             let falha = match governo::enviar(cfg.ambiente, &lote, &cert) {
                 Ok(v) if matches!(v.lote.codigo, 201 | 202) && !v.protocolo.is_empty() => {
                     match b.gravar_protocolo(&ids, &v.protocolo, &v.lote.texto()) {
-                        Ok(()) => {
-                            r.certos += ids.len();
+                        Ok(n) if n == ids.len() => {
+                            r.certos += n;
                             continue;
                         }
+                        Ok(_) => format!("o governo recebeu o lote (protocolo {}), mas um dos eventos foi excluído daqui", v.protocolo),
                         Err(e) => format!("o governo recebeu o lote (protocolo {}), mas não consegui gravar: {e}", v.protocolo),
                     }
                 }
                 Ok(v) => format!("o eSocial não recebeu o lote: {}", v.lote.texto()),
                 Err(Falha::NaoEnviado(m)) => m,
-                Err(Falha::SemResposta(m)) => format!("{m}. Os eventos continuam assinados: transmita de novo em alguns minutos"),
+                Err(Falha::SemResposta(m)) => format!(
+                    "{m}. O governo PODE ter recebido. Confira no portal do eSocial antes de transmitir de novo: \
+                     se o evento estiver lá, digite o recibo em Detalhes"
+                ),
             };
             for id in &ids {
                 let _ = b.mudar(id, &["assinado"], "assinado", &format!("Não transmitido: {falha}"));
@@ -307,7 +327,7 @@ pub fn consultar(b: &Banco, eventos: &[Evento], cert: &Certificado) -> Balanco {
             // O Id que o governo conhece é o do XML, não o da fila.
             let id = cabecalho(&e.xml_assinado).map(|c| c.id).unwrap_or_default();
             let Some(x) = c.eventos.iter().find(|x| x.id == id) else {
-                r.erros.push(format!("{} {}: sem resposta neste protocolo. {}", e.tipo, e.id, c.lote.texto()));
+                r.erros.push(format!("{} {}: o governo não trouxe este evento na resposta ({}). Se continuar assim, confira no portal do eSocial e resolva em Detalhes", e.tipo, e.id, c.lote.texto()));
                 continue;
             };
             let aceito = matches!(x.retorno.codigo, 201 | 202);

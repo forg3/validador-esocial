@@ -6,14 +6,23 @@ use roxmltree::Document;
 
 pub const MODELO_CSV: &str = "\u{feff}nome;cpf;matricula;cargo;cbo;data_admissao;setor\r\n";
 
-/// Planilha salva pelo Excel brasileiro costuma vir em Windows-1252.
+/// Planilha salva pelo Excel brasileiro costuma vir em Windows-1252; "Texto Unicode" vem em UTF-16.
 pub fn texto(b: &[u8]) -> String {
+    let utf16 = |f: fn([u8; 2]) -> u16| {
+        let u: Vec<u16> = b[2..].as_chunks::<2>().0.iter().map(|c| f(*c)).collect();
+        String::from_utf16_lossy(&u)
+    };
     let t = match std::str::from_utf8(b) {
         Ok(s) => s.to_string(),
+        Err(_) if b.starts_with(&[0xFF, 0xFE]) => utf16(u16::from_le_bytes),
+        Err(_) if b.starts_with(&[0xFE, 0xFF]) => utf16(u16::from_be_bytes),
         Err(_) => b.iter().map(|c| *c as char).collect(),
     };
     t.trim_start_matches('\u{feff}').to_string()
 }
+
+/// Maior texto aceito num campo de colaborador.
+pub const MAX_TEXTO: usize = 200;
 
 const COLUNAS: [(&str, &[&str]); 7] = [
     ("nome", &["nome", "nomecompleto", "trabalhador", "colaborador", "funcionario", "nomedotrabalhador"]),
@@ -38,7 +47,8 @@ pub fn colaboradores(b: &[u8]) -> Result<(Vec<Colaborador>, Vec<String>), String
     if onde[0].is_none() || onde[1].is_none() {
         return Err("a primeira linha precisa ter os títulos das colunas, com pelo menos \"nome\" e \"cpf\"".into());
     }
-    let (mut ok, mut erros) = (vec![], vec![]);
+    let (mut ok, mut erros) = (Vec::<Colaborador>::new(), vec![]);
+    let mut vistos = std::collections::HashSet::new();
     for r in l.records() {
         let r = match r {
             Ok(r) => r,
@@ -62,6 +72,14 @@ pub fn colaboradores(b: &[u8]) -> Result<(Vec<Colaborador>, Vec<String>), String
             erros.push(format!("linha {n}: data de admissão \"{}\" inválida", v(5)));
             continue;
         };
+        if !vistos.insert(cpf.clone()) {
+            erros.push(format!("linha {n}: CPF {} repetido na planilha; valeu a primeira linha", v(1)));
+            continue;
+        }
+        if r.iter().any(|x| x.chars().count() > MAX_TEXTO) {
+            erros.push(format!("linha {n}: campo com mais de {MAX_TEXTO} letras"));
+            continue;
+        }
         ok.push(Colaborador {
             nome: v(0),
             cpf,
@@ -147,6 +165,10 @@ mod testes {
         assert!(e[0].contains("linha 3"));
         assert!(colaboradores(b"a;b\n1;2").is_err());
         assert_eq!(colaboradores("nome;cpf\nZé;191".as_bytes()).unwrap().0[0].cpf, "00000000191");
+        let (c, e) = colaboradores("nome;cpf\nAna;11144477735\nBia;111.444.777-35".as_bytes()).unwrap();
+        assert!(c.len() == 1 && c[0].nome == "Ana" && e[0].contains("repetido"), "{e:?}");
+        let u: Vec<u8> = "\u{feff}nome\tcpf\nZé\t191".encode_utf16().flat_map(u16::to_le_bytes).collect();
+        assert_eq!(colaboradores(&u).unwrap().0[0].nome, "Zé");
     }
 
     #[test]
