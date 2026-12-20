@@ -6,12 +6,15 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      container:
+        description: Só a imagem de container desta tag já publicada (ex. v2.0.0)
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.container }}
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 env:
@@ -19,6 +22,7 @@ env:
 
 jobs:
   qualidade:
+    if: ${{ !inputs.container }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -29,6 +33,7 @@ jobs:
         run: cargo test --locked --test leiautes -- --ignored
 
   linux:
+    if: ${{ !inputs.container }}
     strategy:
       fail-fast: false
       matrix:
@@ -89,6 +94,7 @@ jobs:
             sh /r/packaging/experimentar.sh validador-esocial'
 
   windows:
+    if: ${{ !inputs.container }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -206,6 +212,7 @@ jobs:
       - run: mkdir p && tar -C p -xzf saida/*.tar.gz && sh packaging/experimentar.sh p/validador-esocial
 
   macos:
+    if: ${{ !inputs.container }}
     strategy:
       fail-fast: false
       matrix:
@@ -285,12 +292,28 @@ jobs:
           (cd saida && sha256sum * > SHA256SUMS.txt)
           case "$v" in *-*) tipo=--prerelease;; *) tipo=--latest;; esac
           gh release create "$GITHUB_REF_NAME" saida/* --title "Validador eSocial $v" --notes-file notas.md $tipo
-      - name: Imagem de container
-        run: |
+
+  # À parte da release, para poder repetir só isto.
+  container:
+    needs: publicar
+    if: ${{ !cancelled() && (inputs.container || needs.publicar.result == 'success') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.container || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          gh release download "$TAG" -D saida -p '*-linux-*.tar.gz' -p SHA256SUMS.txt
+          (cd saida && sha256sum --ignore-missing -c SHA256SUMS.txt)
           for a in amd64 arm64; do mkdir -p dist/$a; tar -C dist/$a -xzf saida/*-linux-$a.tar.gz; done
           imagem=ghcr.io/${{ github.repository }}
+          echo "${{ secrets.CR_PAT || github.token }}" | docker login ghcr.io -u ${{ github.repository_owner }} --password-stdin
           docker run --privileged --rm tonistiigi/binfmt --install arm64
           docker buildx create --use
           docker buildx build --platform linux/amd64,linux/arm64 --push \
             --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
-            -t "$imagem:$GITHUB_REF_NAME" -t "$imagem:latest" .
+            -t "$imagem:$TAG" -t "$imagem:latest" .
