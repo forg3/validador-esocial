@@ -47,6 +47,11 @@ jobs:
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - run: cargo test --locked --release
       - run: cargo build --locked --release
+      - name: Roteiro comparativo
+        env: { SAIDA: 'linux-${{ matrix.arq }}.tsv' }
+        run: cargo test --locked --release --test plataforma -- --ignored
+      - uses: actions/upload-artifact@v4
+        with: { name: 'roteiro-linux-${{ matrix.arq }}', path: 'linux-${{ matrix.arq }}.tsv', if-no-files-found: error }
       - name: Pacotes
         env:
           ARQ: ${{ matrix.arq }}
@@ -68,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        imagem: ['debian:12', 'debian:13', 'ubuntu:20.04', 'ubuntu:24.04', 'fedora:latest', 'almalinux:8', 'opensuse/leap:15.6', 'archlinux:latest']
+        imagem: ['debian:12', 'debian:13', 'ubuntu:20.04', 'ubuntu:22.04', 'ubuntu:24.04', 'fedora:latest', 'almalinux:8', 'opensuse/leap:15.6', 'archlinux:latest']
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -100,6 +105,11 @@ jobs:
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with: { path: target, key: '${{ steps.cache.outputs.cache-primary-key }}' }
+      - name: Roteiro comparativo
+        env: { SAIDA: 'windows-amd64.tsv' }
+        run: cargo test --locked --release --test plataforma -- --ignored
+      - uses: actions/upload-artifact@v4
+        with: { name: 'roteiro-windows-amd64', path: 'windows-amd64.tsv', if-no-files-found: error }
       - name: Pacotes
         shell: pwsh
         run: |
@@ -112,25 +122,51 @@ jobs:
           dotnet tool install --global wix --version 5.*
           wix build packaging/windows/validador-esocial.wxs -arch x64 -d Version=$(($v -split '-')[0]) -d ExePath=dist/validador-esocial.exe -o "saida/validador-esocial-$v-windows-amd64.msi"
           if ($LASTEXITCODE) { exit 1 }
-      - name: Instalar o MSI, abrir como instalado e desinstalar
-        shell: pwsh
-        run: |
-          $msi = (Get-ChildItem saida/*.msi).FullName
-          $p = Start-Process msiexec "/i `"$msi`" /qn /l*v msi.log" -Wait -PassThru
-          if ($p.ExitCode) { Get-Content msi.log -Tail 60; exit 1 }
-          $exe = "$env:ProgramFiles\Validador eSocial\validador-esocial.exe"
-          if (-not (Test-Path $exe)) { Select-String -Path msi.log -Pattern 'INSTALLFOLDER' | Select-Object -First 5; throw 'o MSI não instalou em Arquivos de Programas' }
-          # Sem -dados, para provar que não grava na pasta do programa.
-          $app = Start-Process $exe "-sem-navegador -porta 8766" -PassThru -WorkingDirectory (Split-Path $exe)
-          foreach ($i in 1..60) { try { $r = Invoke-WebRequest http://localhost:8766/login; break } catch { Start-Sleep -Milliseconds 500 } }
-          if ($r.Content -notmatch 'csrf_token') { throw 'a tela de entrada não abriu' }
-          if (-not (Test-Path "$env:LOCALAPPDATA\validador-esocial\esocial.db")) { throw 'o banco não foi para a pasta do usuário' }
-          if (Test-Path "$env:ProgramFiles\Validador eSocial\dados") { throw 'gravou na pasta do programa' }
-          Stop-Process $app
-          $p = Start-Process msiexec "/x `"$msi`" /qn" -Wait -PassThru
-          if ($p.ExitCode -or (Test-Path $exe)) { throw 'a desinstalação falhou' }
       - uses: actions/upload-artifact@v4
         with: { name: windows-amd64, path: saida/*, if-no-files-found: error }
+
+  instalar-windows:
+    needs: windows
+    strategy:
+      fail-fast: false
+      matrix:
+        # windows-11-arm roda o executável de 64 bits pela emulação do próprio Windows.
+        maquina: [windows-2022, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.maquina }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: windows-amd64, path: saida }
+      - shell: pwsh
+        run: ./packaging/windows/experimentar.ps1 (Get-ChildItem saida/*.msi).FullName
+
+  comparar:
+    needs: [linux, windows, macos]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { pattern: 'roteiro-*', path: roteiros, merge-multiple: true }
+      - name: O mesmo resultado em todos os sistemas
+        run: |
+          set -o pipefail
+          python3 ferramentas/comparar.py roteiros/*.tsv | tee comparacao.md
+          cat comparacao.md >> "$GITHUB_STEP_SUMMARY"
+
+  instalar-macos:
+    needs: macos
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arq: arm64, maquina: macos-14 }
+          - { arq: arm64, maquina: macos-26 }
+    runs-on: ${{ matrix.maquina }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: 'macos-${{ matrix.arq }}', path: saida }
+      - run: mkdir p && tar -C p -xzf saida/*.tar.gz && sh packaging/experimentar.sh p/validador-esocial
 
   macos:
     strategy:
@@ -147,6 +183,11 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo test --locked --release
       - run: cargo build --locked --release
+      - name: Roteiro comparativo
+        env: { SAIDA: 'macos-${{ matrix.arq }}.tsv' }
+        run: cargo test --locked --release --test plataforma -- --ignored
+      - uses: actions/upload-artifact@v4
+        with: { name: 'roteiro-macos-${{ matrix.arq }}', path: 'macos-${{ matrix.arq }}.tsv', if-no-files-found: error }
       - name: Pacote
         run: |
           v=$(target/release/validador-esocial -versao)
@@ -180,7 +221,7 @@ jobs:
 
   publicar:
     if: github.ref_type == 'tag'
-    needs: [qualidade, instalar-linux, windows, homebrew]
+    needs: [qualidade, instalar-linux, instalar-windows, instalar-macos, comparar, homebrew]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -191,6 +232,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
         with: { path: saida, merge-multiple: true }
+      - run: rm saida/*.tsv
       - name: Release
         run: |
           v="${GITHUB_REF_NAME#v}"
